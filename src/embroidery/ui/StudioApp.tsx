@@ -4,7 +4,8 @@ import { isMock } from "../api";
 import { STEPS, getStudio, type SizeState, type Step } from "../store";
 import EditorCanvas from "./EditorCanvas";
 import EditPanel from "./EditPanel";
-import { ExportPanel, ExportView, PasswordSheet } from "./ExportStep";
+import { ExportPanel, ExportView } from "./ExportStep";
+import PasswordGate from "./PasswordGate";
 import { Icon } from "./icons";
 import { HoopView, SizePanel } from "./SizeStep";
 import styles from "./studio.module.css";
@@ -210,7 +211,7 @@ export default function StudioApp() {
       <aside ref={panelRef} className={styles.panel} aria-label="Controls" data-agent={`panel-${s.step}`}>
         {panel}
       </aside>
-      <PasswordSheet />
+      {s.auth !== "open" && <PasswordGate />}
     </div>
   );
 }

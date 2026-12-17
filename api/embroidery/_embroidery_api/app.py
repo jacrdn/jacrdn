@@ -164,6 +164,11 @@ def h_fonts(req: Request) -> Response:
     return json_response(200, engine_adapter.call("list_fonts"), cache=PUBLIC_CACHE)
 
 
+def h_session(req: Request) -> Response:
+    """204 if this browser's cookie (or Bearer) is valid; auth is enforced by ROUTES."""
+    return empty_response(204)
+
+
 def _run(kind: str, body: dict[str, Any], *, preview: bool) -> Response:
     validate, fn_name = KINDS[kind]
     validate(body)
@@ -198,6 +203,7 @@ def h_preview(req: Request) -> Response:
 ROUTES: dict[str, dict[str, tuple[Callable[[Request], Response], bool]]] = {
     "health": {"GET": (h_health, False)},
     "login": {"POST": (h_login, False)},
+    "session": {"GET": (h_session, True)},
     "threads": {"GET": (h_threads, False)},
     "fonts": {"GET": (h_fonts, False)},
     "digitize/image": {"POST": (h_digitize_image, True)},

@@ -195,60 +195,6 @@ export function ArtspiraHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function PasswordSheet() {
-  const s = useStudio();
-  const [pw, setPw] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  if (!s.needPassword) return null;
-  return (
-    <div className={styles.backdrop}>
-      <form
-        className={styles.sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Password"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!pw) return;
-          setBusy(true);
-          setErr(null);
-          const msg = await s.submitPassword(pw);
-          setBusy(false);
-          if (msg) setErr(msg);
-          else setPw("");
-        }}
-      >
-        <h2>Password</h2>
-        <p className={styles.note}>Type the Embroidery Studio password once. This device will remember it.</p>
-        {/* hidden username so iOS Keychain saves the password under a stable name */}
-        <input type="text" name="username" autoComplete="username" value="embroidery" readOnly tabIndex={-1} aria-hidden="true" className={styles.hiddenInput} />
-        <input
-          className={styles.search}
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          placeholder="Password"
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
-          data-agent="password-input"
-          autoFocus
-          required
-        />
-        {err && <p className={styles.err}>{err}</p>}
-        <div className={styles.footer}>
-          <button type="button" className={styles.btn} data-agent="password-cancel" onClick={() => s.cancelPassword()}>
-            Cancel
-          </button>
-          <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={busy || !pw} data-agent="password-submit">
-            {busy ? "Checking" : "Unlock"}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 export function ExportPanel() {
   const s = useStudio();
   const [help, setHelp] = useState(false);

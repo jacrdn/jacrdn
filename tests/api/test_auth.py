@@ -261,3 +261,28 @@ def test_hash_script_min_length_after_normalization(monkeypatch):
     answers2 = iter(["Jane Example", "jane   EXAMPLE"])
     monkeypatch.setattr(mod.getpass, "getpass", lambda prompt="": next(answers2))
     assert mod.main() == 0
+
+
+# ---- GET /session: lets the UI ask for the password once, on first visit ----
+
+def test_session_without_cookie_is_401_and_not_slowed(api_env):
+    res = call("GET", "/api/embroidery/session")
+    assert res.status == 401
+    assert res.json()["error"] == "auth_required"
+    assert api_env == []  # no cookie at all is not a wrong guess: no delay
+
+
+def test_session_with_cookie_is_204(login_cookie):
+    res = call("GET", "/api/embroidery/session", headers={"Cookie": login_cookie})
+    assert res.status == 204
+    assert res.body == b""
+
+
+def test_session_with_tampered_cookie_is_401(login_cookie):
+    res = call("GET", "/api/embroidery/session", headers={"Cookie": login_cookie[:-3] + "xyz"})
+    assert res.status == 401
+
+
+def test_session_accepts_bearer():
+    res = call("GET", "/api/embroidery/session", headers={"Authorization": "Bearer " + PASSWORD})
+    assert res.status == 204

@@ -1,30 +1,41 @@
-// Password sheet, autosave restore, agent hooks, noindex, palette request format.
+// Up-front password screen, autosave restore, agent hooks, noindex, palette request format.
 import { expect, test } from "@playwright/test";
 import fs from "node:fs";
 import { FIXTURE, open, shot, state, upload } from "./helpers";
 
 type Emb = Record<string, (...a: unknown[]) => Promise<unknown>> & { getState(): unknown };
 
-test("401 shows the password sheet, then converts", async ({ page }, info) => {
+test("password is asked once, up front, and never again at export", async ({ page }, info) => {
   await open(page, "mock=1&mockauth=1");
-  await upload(page);
-  await page.evaluate(() => (window as unknown as { embroidery: Emb }).embroidery.setColors(3));
-  await page.click('[data-agent="step-export"]');
-  await page.click('[data-agent="convert"]');
+  const gate = page.locator('[data-agent="password-gate"][data-state="locked"]');
   const pw = page.locator('[data-agent="password-input"]');
-  await expect(pw).toBeVisible();
+  await expect(gate).toBeVisible();
   await expect(pw).toHaveAttribute("autocomplete", "current-password");
   const user = page.locator('input[name="username"]');
   await expect(user).toHaveValue("embroidery");
   await expect(user).toHaveAttribute("autocomplete", "username");
-  await shot(page, info, "12-password-sheet");
+  await shot(page, info, "12-password-gate");
   await pw.fill("wrong");
   await page.click('[data-agent="password-submit"]');
   await expect(page.getByText("That password didn't work.")).toBeVisible();
   await pw.fill("stitch-test");
   await page.click('[data-agent="password-submit"]');
+  await expect(gate).toBeHidden();
+  expect((await state(page)).auth).toBe("open");
+
+  // the whole flow now runs with no further password prompt
+  await upload(page);
+  await page.evaluate(() => (window as unknown as { embroidery: Emb }).embroidery.setColors(3));
+  await page.click('[data-agent="step-export"]');
+  await page.click('[data-agent="convert"]');
   await expect(page.locator('[data-agent="download-pes"]')).toBeVisible();
-  await expect(pw).toBeHidden();
+  await expect(pw).toHaveCount(0);
+});
+
+test("no password screen once this device is logged in", async ({ page }) => {
+  await open(page); // mock without mockauth = already logged in
+  await expect(page.locator('[data-agent="password-gate"]')).toHaveCount(0);
+  expect((await state(page)).auth).toBe("open");
 });
 
 test("autosave restores the project after reload", async ({ page }) => {

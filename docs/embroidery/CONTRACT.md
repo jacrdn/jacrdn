@@ -92,6 +92,7 @@ and set `preview=True` in the request to skip writing PES/DST.
 | Method & path | Body | Returns |
 |---|---|---|
 | `POST /api/embroidery/login` | `{password}` | 204 + `Set-Cookie: emb_session=…; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000; Path=/` |
+| `GET /api/embroidery/session` | none | 204 if logged in (cookie or Bearer), else 401. The UI calls it on page open to show the password screen up front |
 | `GET /api/embroidery/threads` | none | thread palette |
 | `GET /api/embroidery/fonts` | none | fonts list |
 | `POST /api/embroidery/digitize/image` | palette-image request | engine result |

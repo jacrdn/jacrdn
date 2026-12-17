@@ -1,6 +1,6 @@
 // Embroidery Studio state + actions. Heavy data (pixels, masks) lives here, outside
 // React; components subscribe to a version counter.
-import { ApiError, digitizeImage, isMock, login, setMockThreadNames, type EngineResult } from "./api";
+import { ApiError, checkSession, digitizeImage, isMock, login, setMockThreadNames, type EngineResult } from "./api";
 import { buildPaletteRequest } from "./exportImage";
 import { History, readAlpha, type Box } from "./history";
 import {
@@ -163,7 +163,11 @@ export class Studio {
   resultKey = "";
   converting = false;
   convertError: string | null = null;
-  needPassword = false;
+  /** Password is asked once, up front: "checking" until /session answers, then "locked" or "open". */
+  auth: "checking" | "locked" | "open" = "checking";
+  get needPassword() {
+    return this.auth === "locked";
+  }
   private pendingConvert: ((r: EngineResult | null) => void)[] = [];
 
   // ---------------- subscription ----------------
@@ -204,6 +208,10 @@ export class Studio {
 
   // ---------------- init / persistence ----------------
   async init() {
+    void checkSession().then((r) => {
+      this.auth = r === "needed" ? "locked" : "open";
+      this.emit();
+    });
     try {
       this.threadsList = await loadThreads();
       setMockThreadNames(Object.fromEntries(this.threadsList.map((t) => [t.catalog, t.name])));
@@ -805,7 +813,9 @@ export class Studio {
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        this.needPassword = true;
+        // Login missing or expired (e.g. the password was changed): back to the start screen.
+        // The design is kept, and the conversion resumes after unlocking.
+        this.auth = "locked";
         this.converting = false;
         this.emit();
         return new Promise((resolve) => this.pendingConvert.push(resolve));
@@ -825,18 +835,14 @@ export class Studio {
     } catch (e) {
       return (e as Error).message || "That password didn't work.";
     }
-    this.needPassword = false;
+    this.auth = "open";
     this.emit();
     const waiting = this.pendingConvert.splice(0);
-    const res = await this.convert();
-    waiting.forEach((r) => r(res));
+    if (waiting.length) {
+      const res = await this.convert();
+      waiting.forEach((r) => r(res));
+    }
     return null;
-  }
-
-  cancelPassword() {
-    this.needPassword = false;
-    this.pendingConvert.splice(0).forEach((r) => r(null));
-    this.emit();
   }
 
   get pesFileName(): string {
@@ -914,6 +920,7 @@ export class Studio {
       design_extents_mm: this.q ? this.designExtents.map((v) => Math.round(v * 10) / 10) : null,
       warnings: this.sizeWarnings,
       preset: this.preset,
+      auth: this.auth,
       need_password: this.needPassword,
       converting: this.converting,
       convert_error: this.convertError,

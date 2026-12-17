@@ -173,6 +173,23 @@ async function send(path: string, body: unknown, signal?: AbortSignal): Promise<
   }
 }
 
+/**
+ * Called once when the page opens, so the password is asked up front.
+ * "ok" = logged in; "needed" = show the password screen;
+ * "unknown" = couldn't tell (offline / service down): let her in, the server still guards conversions.
+ */
+export async function checkSession(): Promise<"ok" | "needed" | "unknown"> {
+  if (isMock()) return mockNeedsAuth() ? "needed" : "ok";
+  try {
+    const res = await fetch(`${apiBase()}/session`, { method: "GET", credentials: "include", cache: "no-store" });
+    if (res.status === 204 || res.ok) return "ok";
+    if (res.status === 401) return "needed";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 export async function login(password: string): Promise<void> {
   if (isMock()) {
     await new Promise((r) => setTimeout(r, 300));

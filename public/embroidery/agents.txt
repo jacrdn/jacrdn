@@ -52,8 +52,9 @@ PASSWORD
 
 Public endpoints (no password): health, threads, fonts.
 Password endpoints: digitize/vector, digitize/image, text, preview.
-(POST /login exists for the browser UI. It sets a cookie. Agents should
-use the Bearer header instead.)
+(POST /login and GET /session exist for the browser UI: the page asks for
+the password once, when it first opens, and the browser then keeps a cookie.
+Agents should use the Bearer header instead.)
 
 In the examples below, set these first:
     API=https://jacrdn.com/api/embroidery
@@ -444,7 +445,16 @@ All methods are async (await them) unless noted.
                                                 -> result, or {error: "auth_required"}
   downloadPES()                                 download the .pes file
   getState()                                    (not async) the full state: step, palette,
-                                                size, warnings, need_password, result, ...
+                                                size, warnings, auth, result, ...
+                                                (auth: "checking" | "locked" | "open")
+
+  Before anything else: the page shows a password screen the first time it
+  opens on a device ([data-agent="password-gate"], getState().auth ===
+  "locked"). Ask the user to type the password themselves into
+  [data-agent="password-input"], or type it yourself only if the user gave it
+  to you for this purpose, then click [data-agent="password-submit"]. When
+  getState().auth === "open", the device is logged in for a year and the
+  tool won't ask again.
 
   Typical flow:
     await embroidery.loadImage(url)
@@ -452,10 +462,9 @@ All methods are async (await them) unless noted.
     await embroidery.setColors(4)
     await embroidery.setSize({width_mm: 80})
     let r = await embroidery.convert()
-    // If r.error === "auth_required", the password sheet is open. Ask the
-    // user to type the password themselves into [data-agent="password-input"],
-    // or type it yourself only if the user gave it to you for this purpose.
-    // Then click [data-agent="password-submit"] and call convert() again.
+    // Rare: if r.error === "auth_required", the login expired or the
+    // password was changed. The password screen is back; unlock it as
+    // above, and the conversion continues by itself.
     await embroidery.downloadPES()
 
 Option 2: clicking. Every control has a stable data-agent attribute. Select
@@ -486,7 +495,7 @@ it with [data-agent="name"].
                result-warnings, preview-mode-stitches, preview-mode-flat,
                stitch-player, player-play, player-scrub, pes-filename,
                download-pes, download-preview, design-name, help-close
-  Password:    password-input, password-submit, password-cancel
+  Password:    password-gate, password-input, password-submit
   (<i> is a position, starting at 0: the swatch in the palette, or the
    corner handle on the hoop. <catalog> is a 3-digit thread number.)
 

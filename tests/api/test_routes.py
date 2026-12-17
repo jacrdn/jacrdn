@@ -61,7 +61,7 @@ def test_every_contract_route_exists():
     from _embroidery_api.app import ROUTES
 
     assert set(ROUTES) == {
-        "health", "login", "threads", "fonts",
+        "health", "login", "session", "threads", "fonts",
         "digitize/image", "digitize/vector", "text", "preview",
     }
 

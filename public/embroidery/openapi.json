@@ -205,6 +205,28 @@
         }
       }
     },
+    "/session": {
+      "get": {
+        "operationId": "session",
+        "summary": "Is this browser (or Bearer password) logged in?",
+        "description": "The web UI calls this when the page opens, so the password is asked once, up front. 204 = logged in, 401 = show the password screen. Agents don't need it.",
+        "responses": {
+          "204": {
+            "description": "Logged in"
+          },
+          "401": {
+            "description": "Not logged in (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/digitize/vector": {
       "post": {
         "operationId": "digitizeVector",

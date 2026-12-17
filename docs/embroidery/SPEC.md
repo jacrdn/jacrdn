@@ -112,8 +112,10 @@ step without losing work. Everything is saved automatically in the browser on he
 
 - The **pages and agents.txt are public** and cost nothing to serve. Only the **conversion
   API** (the part that costs server time) needs the password.
-- First conversion: a password box appears. Correct password → the server sets a secure
-  cookie that lasts **1 year**. She types it once per device. The form is set up so the
+- **Asked once, up front** (changed 2026-12-17 at Jack's request): the first time the page opens on a
+  device, a password screen comes before anything else. Correct password → the server sets a secure
+  cookie that lasts **1 year**, and there is no prompt at Export. The server still checks that cookie
+  silently on every conversion; if it's ever missing (password changed), she's sent back to the start screen. She types it once per device. The form is set up so the
   iPhone's saved passwords (Keychain) can autofill it.
 - One password, set by Jack as a Vercel environment variable (stored hashed). Changing
   it logs everyone out.

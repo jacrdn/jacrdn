@@ -27,6 +27,11 @@ export default function EditorCanvas() {
   const gesture = useRef<Gesture | null>(null);
   const poly = useRef<Pt[]>([]);
   const hover = useRef<Pt | null>(null);
+  // Polygon closing: how near (screen px) a tap must be to the first point. Fingers are
+  // less precise than a mouse, so touch gets a bigger target.
+  const closeRadius = useRef(14);
+  const lastCanvasUp = useRef(0); // time of the last pointerup on the canvas (ghost-click guard)
+  const lastPolyTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const spaceDown = useRef(false);
   const raf = useRef(0);
   const overlay = useRef<{ mask: Mask | null; k: number; canvas: HTMLCanvasElement | null }>({ mask: null, k: 0, canvas: null });
@@ -92,24 +97,57 @@ export default function EditorCanvas() {
       if (s.tool === "ellipse") dashed(() => ctx.ellipse(ax + w / 2, ay + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2));
       else dashed(() => ctx.rect(ax, ay, w, h));
     }
+    // Faint line showing how the shape will reconnect to its start point.
+    const closingLine = (a: Pt, b: Pt) => {
+      ctx.save();
+      ctx.setLineDash([3, 5]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(36,87,214,0.75)";
+      ctx.beginPath();
+      ctx.moveTo(...a);
+      ctx.lineTo(...b);
+      ctx.stroke();
+      ctx.restore();
+    };
     if (g?.kind === "lasso" && g.pts.length > 1) {
-      dashed(() => g.pts.forEach((p, i) => (i ? ctx.lineTo(...toS(...p)) : ctx.moveTo(...toS(...p)))), false);
+      const pts = g.pts.map((p) => toS(...p));
+      dashed(() => pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))), false);
+      closingLine(pts[pts.length - 1], pts[0]);
+      ctx.beginPath();
+      ctx.arc(pts[0][0], pts[0][1], 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#2457d6";
+      ctx.fill();
     }
     if (s.tool === "polygon" && poly.current.length) {
       const pts = poly.current.map((p) => toS(...p));
+      const hv = hover.current ? toS(...hover.current) : null;
+      const nearFirst =
+        pts.length >= 3 && !!hv && Math.hypot(hv[0] - pts[0][0], hv[1] - pts[0][1]) < closeRadius.current;
       dashed(() => {
         pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-        if (hover.current) ctx.lineTo(...toS(...hover.current));
+        if (hv) ctx.lineTo(...(nearFirst ? pts[0] : hv));
       }, false);
+      if (pts.length >= 3 && !nearFirst) closingLine(hv ?? pts[pts.length - 1], pts[0]);
       pts.forEach((p, i) => {
         ctx.beginPath();
-        ctx.arc(p[0], p[1], i === 0 ? 7 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = i === 0 ? "#2457d6" : "#fff";
-        ctx.strokeStyle = "#1c1c1e";
-        ctx.lineWidth = 1.5;
+        const r = i === 0 ? (nearFirst ? 11 : 8) : 4;
+        ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? (nearFirst ? "#34c759" : "#2457d6") : "#fff";
+        ctx.strokeStyle = i === 0 ? "#fff" : "#1c1c1e";
+        ctx.lineWidth = i === 0 ? 2.5 : 1.5;
         ctx.fill();
         ctx.stroke();
       });
+      if (pts.length >= 3) {
+        // touch target ring around the first point
+        ctx.beginPath();
+        ctx.arc(pts[0][0], pts[0][1], closeRadius.current, 0, Math.PI * 2);
+        ctx.strokeStyle = nearFirst ? "rgba(52,199,89,0.9)" : "rgba(36,87,214,0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([2, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
     if (s.tool === "crop" && s.cropRect) {
       const r = s.cropRect;
@@ -167,9 +205,12 @@ export default function EditorCanvas() {
     const img = s.image;
     if (!img || !view.width) return;
     const pad = 16;
-    const sc = Math.min((view.width - pad * 2) / img.width, (view.height - pad * 2) / img.height);
+    // Keep the picture clear of the zoom / close-shape button column on the right
+    // (44px buttons at right: 10px), so corners near the edge stay visible and tappable.
+    const padRight = 64;
+    const sc = Math.min((view.width - pad - padRight) / img.width, (view.height - pad * 2) / img.height);
     view.scale = sc;
-    view.tx = (view.width - img.width * sc) / 2;
+    view.tx = pad + (view.width - pad - padRight - img.width * sc) / 2;
     view.ty = (view.height - img.height * sc) / 2;
     rebuildOverlays();
     invalidate();
@@ -237,9 +278,29 @@ export default function EditorCanvas() {
     if (poly.current.length >= 3) s.applyShape({ kind: "poly", points: poly.current });
     poly.current = [];
     hover.current = null;
+    lastPolyTap.current = null;
     setPolyCount(0);
     invalidate();
   }, [s, invalidate]);
+
+  // The "Close shape" button appears under the finger right after the 3rd corner.
+  // Ignore clicks that arrive just after a canvas tap (the browser's delayed "ghost" click).
+  const onCloseButton = useCallback(() => {
+    if (performance.now() - lastCanvasUp.current < 450) return;
+    closePolygon();
+  }, [closePolygon]);
+
+  // Cancel the compatibility mouse events / click that touch taps generate on the canvas.
+  // Everything on the canvas is handled with pointer events, so nothing is lost.
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    c.addEventListener("touchend", onTouchEnd, { passive: false });
+    return () => c.removeEventListener("touchend", onTouchEnd);
+  }, []);
 
   const startPinch = () => {
     const [a, b] = [...ptrs.current.values()];
@@ -257,6 +318,7 @@ export default function EditorCanvas() {
       /* synthetic pointers (tests, agents) can't be captured */
     }
     ptrs.current.set(e.pointerId, p);
+    closeRadius.current = e.pointerType === "mouse" ? 14 : 16;
     if (ptrs.current.size === 2) {
       startPinch();
       invalidate();
@@ -348,6 +410,7 @@ export default function EditorCanvas() {
   const onPointerUp = (e: React.PointerEvent) => {
     const had = ptrs.current.delete(e.pointerId);
     if (!had) return;
+    lastCanvasUp.current = performance.now();
     const g = gesture.current;
     if (g?.kind === "pinch") {
       // lift one finger: continue as a pan with the remaining one (or end)
@@ -378,10 +441,18 @@ export default function EditorCanvas() {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < 10) {
         const pt = clampImg(toImg(p.x, p.y));
         const first = poly.current[0];
-        if (first && poly.current.length >= 3 && Math.hypot((pt[0] - first[0]) * view.scale, (pt[1] - first[1]) * view.scale) < 16) {
+        const now = performance.now();
+        const prev = lastPolyTap.current;
+        const nearFirst =
+          !!first && poly.current.length >= 3 &&
+          Math.hypot((pt[0] - first[0]) * view.scale, (pt[1] - first[1]) * view.scale) < closeRadius.current;
+        // double-tap / double-click on the last corner also finishes the shape
+        const doubleTap = !!prev && poly.current.length >= 3 && now - prev.t < 400 && Math.hypot(p.x - prev.x, p.y - prev.y) < 12;
+        if (nearFirst || doubleTap) {
           closePolygon();
         } else {
           poly.current = [...poly.current, pt];
+          lastPolyTap.current = { t: now, x: p.x, y: p.y };
           setPolyCount(poly.current.length);
         }
       }
@@ -552,7 +623,7 @@ export default function EditorCanvas() {
             <Icon.fit />
           </button>
           {s.tool === "polygon" && polyCount >= 3 && (
-            <button type="button" className={styles.floatBtn} data-agent="polygon-close" aria-label="Close shape" onClick={closePolygon}>
+            <button type="button" className={styles.floatBtn} data-agent="polygon-close" aria-label="Close shape" onClick={onCloseButton}>
               <Icon.check />
             </button>
           )}

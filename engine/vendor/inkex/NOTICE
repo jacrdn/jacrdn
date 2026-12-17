@@ -1,0 +1,13 @@
+inkex (vendored)
+================
+
+Upstream:  https://gitlab.com/inkscape/extensions  (PyPI: inkex 1.4.1)
+License:   GNU GPL v2 or later (LICENSE.txt)
+
+Copied unmodified from the inkex 1.4.1 wheel, minus the `tester/` package and caches.
+
+Why vendored: the PyPI package declares a dependency on PyGObject (GTK bindings), which
+has no Linux wheels and cannot be built on Vercel. Ink/Stitch's core only needs inkex's
+pure-Python SVG/path/transform code, which works without PyGObject (inkex imports its
+GTK parts lazily). Its other runtime dependencies (lxml, numpy, tinycss2, cssselect,
+pillow) are in engine/requirements.txt.

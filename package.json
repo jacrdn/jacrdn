@@ -12,6 +12,7 @@
     "@types/three": "^0.168.0",
     "gray-matter": "^4.0.3",
     "gsap": "^3.12.5",
+    "idb-keyval": "^6.3.0",
     "marked": "^17.0.4",
     "next": "^14.2.0",
     "react": "^18.3.0",
@@ -19,6 +20,7 @@
     "three": "^0.168.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.0.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",

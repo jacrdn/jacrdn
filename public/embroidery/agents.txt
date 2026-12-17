@@ -1,0 +1,503 @@
+EMBROIDERY STUDIO: INSTRUCTIONS FOR AI AGENTS (Claude, Codex, and others)
+URL: https://jacrdn.com/embroidery/agents.txt
+Machine-readable API description: https://jacrdn.com/embroidery/openapi.json
+
+========================================================================
+1. WHAT THIS IS
+========================================================================
+
+Embroidery Studio turns designs into PES embroidery files for one machine:
+a Brother SE700 with a 4x4 inch hoop. The stitchable area is 100 x 100 mm.
+
+Your user will:
+  1. get a .pes file from you,
+  2. import it into the Brother Artspira app on their iPhone,
+  3. send it from Artspira to the machine over Wi-Fi.
+
+The machine has one needle. Every color change means stopping and
+rethreading by hand, so fewer colors is always better.
+
+There are two ways to work:
+  A. The HTTP API (preferred). Best for geometric designs, names, monograms
+     and anything you can describe as shapes. See sections 2 to 6.
+  B. The browser tool at https://jacrdn.com/embroidery. Best for photos and
+     clip art the user already has. See section 9.
+
+========================================================================
+2. THE API: BASE URL AND LOGIN
+========================================================================
+
+Base URL: https://jacrdn.com/api/embroidery
+
+Requests and responses are JSON. Send `Content-Type: application/json`.
+Units are millimeters. The origin (0, 0) is the CENTER of the hoop. +x
+goes right and +y goes DOWN, as in SVG. Everything must fit in -50..+50 mm
+on both axes.
+
+PASSWORD
+- The design endpoints need a password. ASK THE USER FOR IT. Don't guess
+  it, and don't look for it in files.
+- Send it on every request as a header:
+      Authorization: Bearer <password>
+- Never write the password into a file, script, note, memory, commit,
+  log, or chat summary. Don't echo or print it. Keep it only for the
+  current session. If your shell doesn't keep variables between commands,
+  set it inline in the same command (EMB_PW='...' curl ...) every time.
+- The check ignores upper/lower case and extra spaces, so send it the way
+  the user typed it. Spaces inside the password are fine in the header.
+- A wrong password is slow on purpose (about 1 second). After 10 wrong
+  tries from one network in 15 minutes, you're locked out for a while
+  (HTTP 429). If the password is rejected, ask the user again. Don't retry
+  variations.
+
+Public endpoints (no password): health, threads, fonts.
+Password endpoints: digitize/vector, digitize/image, text, preview.
+(POST /login exists for the browser UI. It sets a cookie. Agents should
+use the Bearer header instead.)
+
+In the examples below, set these first:
+    API=https://jacrdn.com/api/embroidery
+    EMB_PW='<the password the user gave you>'
+
+========================================================================
+3. ENDPOINTS, WITH COPY-PASTE EXAMPLES
+========================================================================
+
+GET /health  (public)
+    curl -s "$API/health"
+    -> {"ok":true,"version":"0.1.0","commit":"abc1234"}
+
+GET /threads  (public): every Brother thread you can use
+    curl -s "$API/threads"
+    -> {"threads":[{"catalog":"900","name":"Black","hex":"#000000",...}, ...]}
+    Refer to threads by their "catalog" number, which is always 3 digits,
+    as a string: "900", "001", "058". The same list is a static file at
+    https://jacrdn.com/embroidery/brother-threads.json
+
+GET /fonts  (public): lettering fonts for text
+    curl -s "$API/fonts"
+    Fonts available now:
+      block    Clean sans-serif. The default, and the safest for small text. Min 5 mm.
+      bold     Heavy sans-serif. Min 11.5 mm.
+      script   Connected brush script, friendly for names. Min 5 mm.
+      college  Sporty display capitals, for team names and monograms. Min 9.2 mm.
+    "height" means the capital letter height in mm. "default" means block.
+
+POST /preview  (password): stats and a preview image, no PES file
+    Body = any request below, plus "kind": "vector" | "image" | "text".
+    Use this while iterating. It's faster and the response is smaller.
+
+    curl -s -X POST "$API/preview" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > preview.json
+{"kind": "vector", "shapes": [{"type": "circle", "cx": 0, "cy": 0, "r": 30, "thread": "800", "stitch": "fill"}]}
+JSON
+
+    Save the preview image to show the user:
+    python3 -c "import json,base64; d=json.load(open('preview.json')); open('preview.png','wb').write(base64.b64decode(d['preview_png_base64'])); print(d['report'])"
+
+POST /digitize/vector  (password): shapes JSON or SVG -> PES
+    curl -s -X POST "$API/digitize/vector" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > result.json
+{"shapes": [{"type": "circle", "cx": 0, "cy": 0, "r": 30, "thread": "800", "stitch": "fill"}], "options": {"preset": "standard"}}
+JSON
+
+    Raw SVG also works: send {"svg": "<svg ...>...</svg>", "width_mm": 80}.
+    The artwork is centered and scaled to width_mm and/or height_mm. Fills
+    become fill stitches. Strokes become running or satin stitches,
+    depending on stroke width. Colors are matched to the nearest Brother
+    thread. Shapes JSON gives you more control, so prefer it.
+
+POST /text  (password): one line of lettering -> PES
+    curl -s -X POST "$API/text" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > result.json
+{"text": "Anna", "font": "script", "height": 16, "thread": "869"}
+JSON
+
+    Fields: text (required, up to 200 characters), height (required, mm),
+    font, thread (or hex), x, y (center, mm), align
+    ("left" | "center" | "right"), letter_spacing, line_spacing (mm),
+    options.
+
+POST /digitize/image  (password): palette image -> PES
+    A "palette image" is a PNG where every opaque pixel is exactly one of
+    the colors in "palette", and transparent pixels are not stitched. The
+    browser tool makes these from photos. Use the browser (section 9) for
+    photos. Use this endpoint only if you already have a clean flat-color
+    PNG.
+
+    python3 - <<'PY' > body.json
+import base64, json
+png = base64.b64encode(open("design.png", "rb").read()).decode()
+print(json.dumps({
+    "image_png_base64": png,
+    "palette": [{"hex": "#2584bb", "catalog": "019"}, {"hex": "#000000", "catalog": "900"}],
+    "width_mm": 80, "height_mm": 60, "center_mm": [0, 0],
+    "rotation_deg": 0, "mirror": False,
+    "options": {"preset": "standard"}
+}))
+PY
+    curl -s -X POST "$API/digitize/image" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @body.json > result.json
+
+    The whole request must be under 4 MB, so keep the PNG under about
+    3 MB (at most 1600 px on its longest side).
+
+SAVING THE PES FILE
+    A successful digitize/vector, digitize/image or text response has
+    "pes_base64". Decode it into a file:
+
+    python3 -c "import json,base64; d=json.load(open('result.json')); open('design.pes','wb').write(base64.b64decode(d['pes_base64'])); print(d['report'])"
+
+    Or with jq:
+    jq -r .pes_base64 result.json | base64 --decode > design.pes
+
+    A DST file is included only if you ask for it: "options": {"include_dst": true}.
+
+OPTIONS (all optional)
+    "options": {
+      "preset": "standard" | "light" | "dense",
+                 standard = woven cotton, light = stretchy knit (t-shirts),
+                 dense = towels and terry
+      "include_dst": false
+    }
+    Unknown options are ignored.
+
+THE RESULT
+    {
+      "ok": true,
+      "pes_base64": "...",            (not in /preview)
+      "preview_png_base64": "...",    (a picture of the stitches, at most 1024 px)
+      "stitch_plan": {...},           (needle points per color, in mm)
+      "report": {
+        "stitch_count": 1842, "color_changes": 1, "trims": 3, "jumps": 5,
+        "width_mm": 84.0, "height_mm": 74.5, "est_minutes": 4,
+        "warnings": [{"code": "TOO_SMALL_DETAIL", "message": "...", "where_mm": [x, y]}],
+        "errors": []
+      }
+    }
+    Always read report.warnings and tell the user about them in plain words.
+
+========================================================================
+4. SHAPES JSON: THE FULL FORMAT
+========================================================================
+
+    {"shapes": [ <shape>, <shape>, ... ], "options": {...}}
+
+Shapes are sewn in list order, so later shapes sit on top of earlier ones.
+Where a later shape covers part of an earlier fill, the engine removes the
+hidden part but leaves a small overlap underneath so no gap opens up. Put
+backgrounds first and details last.
+
+Every shape needs a color, given as either:
+    "thread": "<Brother catalog number>"   (preferred; from /threads)
+    "hex": "#rrggbb"                        (the nearest Brother thread is used)
+
+Optional on every shape:
+    "stitch": "auto" | "fill" | "satin" | "running" | "triple"
+              auto (the default) picks one based on the shape's width.
+              fill    = tatami fill, for areas wider than about 8 mm
+              satin   = smooth glossy column, for 1 to 8 mm wide strokes,
+                        borders and letters
+              running = a single line of stitches (outlines, fine details)
+              triple  = a bold line sewn three times
+    "angle": <degrees>   fill direction (fills only)
+    "width": <mm>        stroke width for lines/paths, or the border width
+                         when a closed shape uses "stitch": "satin"
+
+Shape types:
+    {"type": "circle",   "cx": 0, "cy": 0, "r": 20}
+    {"type": "ellipse",  "cx": 0, "cy": 0, "rx": 30, "ry": 20}
+    {"type": "rect",     "x": -20, "y": -10, "width": 40, "height": 20}
+                          (x, y = top-left corner; for a satin border on
+                           a rect, use "stroke_width" instead of "width")
+    {"type": "polygon",  "points": [[-10, -10], [10, -10], [0, 12]]}
+                          (closed automatically, 3 or more points)
+    {"type": "line",     "points": [[-40, 45], [40, 45]]}
+                          (open; "polyline" is a synonym)
+    {"type": "path",     "d": "M -10 0 C -10 -10 10 -10 10 0 Z"}
+                          (SVG path data in mm: M L H V C S Q T A Z;
+                           closed subpaths are areas, open ones are lines)
+    {"type": "text",     "text": "Anna", "font": "script", "height": 12,
+                         "x": 0, "y": -25, "align": "center"}
+                          (x, y = center of the text)
+
+Default stitch types: closed shapes (circle, ellipse, rect, polygon, closed
+path) are filled. Open lines and paths are running stitch, or satin when you
+give a "width" between 1 and 10 mm. Text is always satin lettering.
+
+------------------------------------------------------------------------
+Example A: snowflake (2 colors: Sky Blue 019, Light Blue 017), about 84 x 75 mm
+6 satin arms, 3 mm wide, at 60 degree steps, plus a filled center circle
+sewn on top of the arm ends.
+------------------------------------------------------------------------
+    curl -s -X POST "$API/preview" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > preview.json
+{"kind": "vector", "shapes": [
+  {"type": "line", "points": [[6, 0], [42, 0]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "line", "points": [[3, 5.2], [21, 36.4]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "line", "points": [[-3, 5.2], [-21, 36.4]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "line", "points": [[-6, 0], [-42, 0]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "line", "points": [[-3, -5.2], [-21, -36.4]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "line", "points": [[3, -5.2], [21, -36.4]], "thread": "019", "stitch": "satin", "width": 3},
+  {"type": "circle", "cx": 0, "cy": 0, "r": 8, "thread": "017", "stitch": "fill"}
+], "options": {"preset": "standard"}}
+JSON
+
+    (Arm k goes from 6 mm to 42 mm from the center at angle k*60 degrees:
+     [r*cos(a), r*sin(a)], rounded to 0.1 mm.)
+
+------------------------------------------------------------------------
+Example B: name in a circle (2 colors: Pink 085, Royal Purple 869), about 87 x 87 mm
+A satin ring, then the name in script lettering on top.
+------------------------------------------------------------------------
+    curl -s -X POST "$API/preview" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > preview.json
+{"kind": "vector", "shapes": [
+  {"type": "circle", "cx": 0, "cy": 0, "r": 42, "thread": "085", "stitch": "satin", "width": 3},
+  {"type": "text", "text": "Anna", "font": "script", "height": 16, "x": 0, "y": 0, "thread": "869"}
+], "options": {"preset": "standard"}}
+JSON
+
+------------------------------------------------------------------------
+Example C: paw print (1 color: Dark Brown 058), about 56 x 54 mm
+An ellipse-like main pad drawn as a closed path of 4 curves, plus 4 toe
+circles with gaps of at least 4 mm between them.
+------------------------------------------------------------------------
+    curl -s -X POST "$API/preview" \
+      -H "Authorization: Bearer $EMB_PW" -H "Content-Type: application/json" \
+      --data-binary @- <<'JSON' > preview.json
+{"kind": "vector", "shapes": [
+  {"type": "path", "d": "M 16 12 C 16 19.18 8.84 25 0 25 C -8.84 25 -16 19.18 -16 12 C -16 4.82 -8.84 -1 0 -1 C 8.84 -1 16 4.82 16 12 Z", "thread": "058", "stitch": "fill"},
+  {"type": "circle", "cx": -21, "cy": -8, "r": 7, "thread": "058"},
+  {"type": "circle", "cx": -9, "cy": -22, "r": 7, "thread": "058"},
+  {"type": "circle", "cx": 9, "cy": -22, "r": 7, "thread": "058"},
+  {"type": "circle", "cx": 21, "cy": -8, "r": 7, "thread": "058"}
+], "options": {"preset": "standard"}}
+JSON
+
+When a preview looks right, send the same body without "kind" to
+/digitize/vector to get the PES.
+
+========================================================================
+5. WORKFLOW ETIQUETTE
+========================================================================
+
+1. Ask what the design is for (item, fabric, size, colors) and for the
+   password.
+2. Sketch the design as shapes JSON, using only catalog numbers from
+   /threads.
+3. Call /preview. Save preview_png_base64 as a PNG and SHOW IT TO THE USER.
+   Read report.warnings to them in plain words.
+4. Iterate with /preview until the user is happy. Each call takes a few
+   seconds; don't hammer the API.
+5. Only then call /digitize/vector (or /text, or /digitize/image) once, to
+   get the PES.
+6. Save the .pes file where the user can reach it (see section 8) and give
+   them the file name, the size in mm, the colors in sewing order (thread
+   number and name), and the estimated minutes.
+
+========================================================================
+6. EMBROIDERY DESIGN RULES (what agents usually get wrong)
+========================================================================
+
+- SIZE: everything within 100 x 100 mm, centered on (0, 0). Coordinates
+  stay inside -50..+50. Leave a few mm of margin: aim for 90 mm or less.
+- NOTHING THINNER THAN 1 MM. Thinner details are sewn as a thin line or
+  lost. Satin works best between 1.5 and 7 mm wide. Use fill above 8 mm.
+- TEXT AT LEAST 5 MM TALL (capital height), more for bold (11.5 mm) and
+  college (9.2 mm). Short names read best at 10 to 20 mm.
+- COLORS: 2 to 6. Every color is a stop and a rethread. One or two is
+  ideal for names.
+- NO GRADIENTS, SHADING OR PHOTOS in shapes JSON. Each shape is one flat
+  thread color. Imitate shading with 2 or 3 separate flat shapes at most.
+- CLOSED SHAPES FOR FILLS. Fills need closed outlines (polygon, circle,
+  rect, ellipse, or a path ending with Z). Open lines are never filled.
+- OVERLAPS ARE GOOD. Where two colors meet, let the later shape overlap
+  the earlier one by 1 to 2 mm, so no fabric shows through when the
+  stitches pull. Don't leave hairline gaps between neighbors.
+- SPACING: keep separate parts at least 2 to 3 mm apart, or join them
+  clearly. Tiny gaps fill in when sewn.
+- STITCH COUNT: roughly 1,500 to 3,000 stitches for a simple 80 mm
+  design, and up to about 15,000 for a dense full fill. A higher count
+  means a stiff patch and a long sew. Prefer satin outlines over huge fills
+  when you can.
+- DON'T STACK FILLS on top of fills more than you need to. Layers make the
+  design stiff and can break needles.
+- Group same-color shapes together in the list, so the engine can sew each
+  color once.
+
+========================================================================
+7. ERRORS AND TROUBLESHOOTING
+========================================================================
+
+Errors are JSON: {"error": "<code>", "detail": "...", ...}. Except: if a
+request or response is too big, Vercel itself may answer with a plain-text
+413 or 500 that isn't JSON.
+
+HTTP  code                What it means, and what to do
+400   bad_request         The request is malformed. "detail" says what's
+                          wrong (e.g. "circle r must be > 0", "unknown
+                          Brother thread catalog number"). Fix it and retry.
+401   auth_required       No password, or a wrong one. Ask the user for the
+                          password again. Never guess.
+403   forbidden_origin    Only happens from a web page on another site.
+                          Call the API from your shell instead.
+404   not_found           Wrong URL. Check the path (e.g. /digitize/vector).
+405   method_not_allowed  Use POST for design endpoints, GET for health,
+                          threads and fonts.
+413   too_large           The request is over 4 MB. Make the image smaller.
+422   cannot_digitize     The input is valid but can't be sewn as is.
+                          Read report.errors and report.warnings. Most
+                          often OUT_OF_HOOP: the design is bigger than
+                          100 x 100 mm. Scale it down.
+429   too_many_attempts   Too many wrong passwords. Wait (see the
+                          Retry-After header, in seconds), then ask the
+                          user to confirm the password.
+500   engine_error /      The engine crashed. Simplify the design (fewer or
+      internal_error      simpler shapes) and try once more. If it keeps
+                          failing, tell the user.
+501   not_implemented     That feature isn't available yet.
+503   not_configured /    The server is misconfigured or starting up. Try
+      engine_unavailable  again in a minute. If it persists, tell the user.
+
+Report warning codes:
+  OUT_OF_HOOP        (error) the design is outside 100 x 100 mm. Scale it down or move it.
+  TOO_SMALL_DETAIL   a part is thinner than about 1 mm. Make it wider or the design bigger.
+  TEXT_TOO_SMALL     the lettering is below the font's minimum height. Make it taller.
+  TEXT_TOO_LARGE     satin letters this big can be loose. Use a smaller height or a bolder font.
+  TOO_DENSE          too many stitches for the area. Use fewer layers, or satin instead of fill.
+  TOO_MANY_COLORS    merge similar colors.
+  TOO_MANY_TRIMS     many separate small parts. Join or group them.
+  SHORT_STITCHES / LONG_STITCHES   usually tiny or huge features. Adjust their size.
+
+Troubleshooting:
+- Preview looks blank or tiny: coordinates are in mm from the CENTER, not
+  pixels from the top-left. Check that values are within -50..+50.
+- Design appears upside down: +y is DOWN.
+- Shape came out as an outline instead of filled: the outline isn't closed
+  (add Z to the path), or you set "stitch": "running".
+- Text has a TEXT_TOO_SMALL warning: raise "height", or switch to "block"
+  or "script" (min 5 mm).
+- "unknown Brother thread catalog number": use a "catalog" value from
+  /threads, written as a 3-digit string.
+- 401 after it worked before: the owner changed the password. Ask the user.
+- Request timed out: designs normally take 1 to 15 seconds. Simplify very
+  complex designs (thousands of shapes or points).
+
+========================================================================
+8. HANDING THE PES FILE TO THE USER
+========================================================================
+
+- Name the file after the design, e.g. anna-monogram.pes. Use letters,
+  digits and dashes only.
+- On a Mac: save it to ~/Downloads (or wherever the user asks). Tell them
+  to AirDrop it to their iPhone, or save it to iCloud Drive.
+- On the iPhone, the user saves it to the Files app (iCloud Drive or On My
+  iPhone). Then they open Artspira, import the .pes file from Files (the
+  menu wording varies between app versions), and send it to the SE700 over
+  Wi-Fi. The machine must be on the same Wi-Fi network and registered in
+  Artspira.
+- If you're working in the browser on the iPhone itself, the download-pes
+  button opens the share sheet. "Save to Files" works, and so does sharing
+  straight to Artspira if it's offered.
+- Remind the user to put the 4x4" (10 x 10 cm) hoop on the machine, and
+  to thread the colors in the order you listed.
+- Keep the preview PNG next to the PES, so they can see what it should
+  look like.
+
+========================================================================
+9. BROWSER MODE (https://jacrdn.com/embroidery)
+========================================================================
+
+Use this for photos and existing clip art. The page works in four steps:
+1 Edit, 2 Threads, 3 Size, 4 Export. Work is saved in the browser
+(IndexedDB), and the photo stays on the device until Convert.
+
+Option 1: JavaScript, through window.embroidery (best for browser agents).
+All methods are async (await them) unless noted.
+  window.embroidery.version                     -> 1
+  loadImage(urlOrDataUrl)                       load a picture: a data: URL, or an https URL
+                                                that allows cross-origin fetch (CORS)
+  crop({x, y, width, height})                   crop in image pixels
+  selectColor({x, y, tolerance, contiguous})    select pixels like the color at (x, y)
+                                                -> {selected_pixels}
+  deleteSelection()                             make the selection transparent (not stitched)
+  keepSelection()                               keep only the selection
+  removeBackground()                            delete the most common corner color everywhere
+  undo() / redo()                               (not async)
+  goTo(step)                                    "edit" | "threads" | "size" | "export"
+  setColors(n)                                  reduce to n thread colors (null = automatic)
+                                                -> palette
+  mergeColors([hexOrCatalog, ...])              merge colors into one thread
+                                                -> {ok, palette}
+  setThread(fromHexOrCatalog, catalog)          swap a color to another Brother thread
+  skipColor(hexOrCatalog, skip = true)          mark a color "don't stitch" (e.g. the fabric color)
+  setSize({width_mm} or {height_mm})            set the size (aspect ratio kept)
+                                                -> {size, warnings}
+  convert()                                     send to the server and digitize
+                                                -> result, or {error: "auth_required"}
+  downloadPES()                                 download the .pes file
+  getState()                                    (not async) the full state: step, palette,
+                                                size, warnings, need_password, result, ...
+
+  Typical flow:
+    await embroidery.loadImage(url)
+    await embroidery.removeBackground()
+    await embroidery.setColors(4)
+    await embroidery.setSize({width_mm: 80})
+    let r = await embroidery.convert()
+    // If r.error === "auth_required", the password sheet is open. Ask the
+    // user to type the password themselves into [data-agent="password-input"],
+    // or type it yourself only if the user gave it to you for this purpose.
+    // Then click [data-agent="password-submit"] and call convert() again.
+    await embroidery.downloadPES()
+
+Option 2: clicking. Every control has a stable data-agent attribute. Select
+it with [data-agent="name"].
+
+  Whole page:  embroidery-studio, step-edit, step-threads, step-size,
+               step-export, prev-step, next-step, panel-<step>, toast
+  Edit step:   upload-button, upload-input (a file input), paste-hint,
+               editor-canvas, zoom-in, zoom-out, zoom-fit, undo, redo,
+               tool-move, tool-color, tool-lasso, tool-polygon, tool-rect,
+               tool-ellipse, tool-crop, select-mode-new, select-mode-add,
+               select-mode-subtract, selection-invert, selection-clear,
+               color-tolerance, polygon-close, crop-free, crop-square,
+               crop-apply, crop-cancel, remove-background, start-over
+  Threads:     colors-count, colors-minus, colors-plus, colors-auto,
+               palette, swatch-<i>, swatch-change-<i>, swatch-skip-<i>,
+               merge-selected, palette-undo, thread-picker-search,
+               thread-option-<catalog>, thread-picker-close,
+               threads-preview, thread-counters, count-colors,
+               count-stitches, count-minutes, despeckle-toggle,
+               show-removed-toggle
+  Size:        hoop-view, resize-handle-<i>, rotate-handle, fit-hoop,
+               size-unit-mm, size-unit-in, size-lock, rotate-left,
+               rotate-right, rotation, mirror, grid-toggle, snap-toggle,
+               size-warnings, design-body (the design on the hoop)
+  Export:      preset-standard (woven), preset-light (stretchy knit),
+               preset-dense (towel), convert, convert-error, stats,
+               result-warnings, preview-mode-stitches, preview-mode-flat,
+               stitch-player, player-play, player-scrub, pes-filename,
+               download-pes, download-preview, design-name, help-close
+  Password:    password-input, password-submit, password-cancel
+  (<i> is a position, starting at 0: the swatch in the palette, or the
+   corner handle on the hoop. <catalog> is a 3-digit thread number.)
+
+========================================================================
+10. SUMMARY CHECKLIST
+========================================================================
+
+[ ] Asked the user for the password, and didn't store it anywhere
+[ ] Design inside 100 x 100 mm, centered on (0, 0), +y down
+[ ] Nothing under 1 mm wide; text at least 5 mm tall
+[ ] 2 to 6 colors, real catalog numbers from /threads
+[ ] Called /preview, showed the PNG, and read out the warnings
+[ ] One final call for the PES, decoded to a .pes file
+[ ] Told the user how to get it into Artspira, and the thread order

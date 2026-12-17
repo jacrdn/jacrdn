@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/embroidery/index.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{out/**,src/**,docs/**,tests/**,scripts/**,engine/tests/**,engine/scripts/**,.github/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/embroidery/:route+",
+      "destination": "/api/embroidery?route=:route"
+    }
+  ]
+}

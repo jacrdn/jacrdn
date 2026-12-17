@@ -1,0 +1,8 @@
+# jacrdn.com
+
+> Personal site of Jack Cardin.
+
+## Tools for AI agents
+
+- [Embroidery Studio agent instructions](https://jacrdn.com/embroidery/agents.txt): make PES embroidery files for a Brother SE700 (4x4 inch hoop) through an HTTP API or the browser tool. Read this before using /embroidery or /api/embroidery.
+- [Embroidery Studio OpenAPI](https://jacrdn.com/embroidery/openapi.json): machine-readable API description.

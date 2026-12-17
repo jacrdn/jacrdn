@@ -1,0 +1,15 @@
+# Runtime dependencies of embroidery_engine (Python 3.12, Linux x86_64 wheels exist for all).
+# Ink/Stitch (lib + 6 fonts) and inkex are vendored in engine/vendor/, not installed:
+# inkex's PyPI package depends on PyGObject (GTK), which can't be built on Vercel.
+numpy==2.5.5
+pillow==13.0.0
+shapely==2.2.0
+networkx==3.7
+lxml==6.2.1
+pystitch==1.0.1
+platformdirs==4.15.1
+colormath2==3.0.3
+trimesh==5.2.5
+diskcache==5.6.4
+cssselect==1.6.0
+tinycss2==1.5.1

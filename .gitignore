@@ -3,3 +3,11 @@ node_modules/
 out/
 .env*
 .DS_Store
+.vercel
+
+# Embroidery Studio (python + playwright artifacts)
+__pycache__/
+*.pyc
+.pytest_cache/
+test-results/
+playwright-report/

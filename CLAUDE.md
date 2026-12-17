@@ -95,3 +95,7 @@ src/
 - `usePageReady` must gate any animation that depends on font layout — skipping it causes jitter on first load
 - DPR-aware canvas: always `canvas.width = W * dpr` + `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)`
 - Keep `ThreeDScene` as Canvas 2D — the Three.js rewrite was intentional (z-fighting + grain issues)
+
+## Exception: `/embroidery` (Embroidery Studio)
+
+`/embroidery` is a separate tool that only shares this site's hosting. **None of the portfolio design rules above apply to it** (two colors, fonts, GSAP, custom cursor). It uses its own neutral styling, inside its own wrapper. Its code lives in `src/app/embroidery/`, `src/embroidery/`, `api/embroidery/` (Vercel Python function), `engine/` (GPL-3 digitizing engine) and `public/embroidery/`. Spec, contract and status are in `docs/embroidery/`. Changes there must never alter the portfolio pages. The baseline screenshots in `tests/embroidery/baseline/` guard that.

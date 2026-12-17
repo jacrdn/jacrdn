@@ -1,0 +1,28 @@
+Ink/Stitch (vendored, trimmed)
+==============================
+
+Upstream:  https://github.com/inkstitch/inkstitch
+Commit:    c9a1a054cfb184f94e2582c0f40f9a1b5f635671 (2026-12-16, "new translations from Crowdin")
+Fonts:     https://github.com/inkstitch/inkstitch-fonts (submodule) at
+           084eac038bf1af5a3a8b881a6cf0cc3340cf6e9b (2026-07-26)
+License:   GNU GPL v3 or later (LICENSE). Each font folder keeps its own LICENSE file.
+
+What is included
+- lib/                      Ink/Stitch's Python library (all of it; __pycache__ removed)
+- palettes/InkStitch Brother Embroidery.gpl
+- fonts/src/{medium_font, small_font, barstitch_bold, pacificlo, pacificlo_tiny, tt_masters}
+  All six are SIL Open Font License 1.1 (see each folder's LICENSE). They are used, not
+  modified. The rest of the font collection (~290 MB), icons, translations, the GUI
+  installers, tests and docs are not included.
+- __init__.py (added, empty) so the tree imports as the package `inkstitch`.
+
+Local modifications (embroidery_engine imports this as `inkstitch.lib`, not top-level `lib`)
+- lib/exceptions.py, lib/stitches/circular_fill.py, lib/stitches/guided_fill.py,
+  lib/stitches/linear_gradient_fill.py, lib/sew_stack/stitch_layers/mixins/protocol.py,
+  lib/utils/cache.py: absolute `from lib...` imports changed to relative imports.
+- lib/utils/paths.py: get_user_dir() honors the INKSTITCH_USER_DIR environment variable
+  (the engine points it at a temp dir so the library never touches the real home
+  directory; on Vercel the home directory is read-only).
+
+Nothing else is changed. The engine stubs out the `wx` GUI toolkit at import time
+(embroidery_engine/_inkstitch.py) and calls the library in-process.

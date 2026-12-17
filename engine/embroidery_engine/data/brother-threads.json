@@ -1,0 +1,493 @@
+{
+ "source": "Ink/Stitch palette 'InkStitch Brother Embroidery.gpl' (Brother Embroidery thread, real catalog numbers); pec_index = nearest Brother PEC palette color by CIEDE2000",
+ "threads": [
+  {
+   "catalog": "900",
+   "name": "Black",
+   "hex": "#000000",
+   "brand": "Brother",
+   "pec_index": 20,
+   "pec_name": "Black"
+  },
+  {
+   "catalog": "001",
+   "name": "White",
+   "hex": "#f0f0f0",
+   "brand": "Brother",
+   "pec_index": 29,
+   "pec_name": "White"
+  },
+  {
+   "catalog": "800",
+   "name": "Red",
+   "hex": "#ed171f",
+   "brand": "Brother",
+   "pec_index": 5,
+   "pec_name": "Red"
+  },
+  {
+   "catalog": "085",
+   "name": "Pink",
+   "hex": "#f993bc",
+   "brand": "Brother",
+   "pec_index": 43,
+   "pec_name": "Pink"
+  },
+  {
+   "catalog": "086",
+   "name": "Deep Rose",
+   "hex": "#f64a8a",
+   "brand": "Brother",
+   "pec_index": 25,
+   "pec_name": "Deep Rose"
+  },
+  {
+   "catalog": "124",
+   "name": "Flesh Pink",
+   "hex": "#fdd9de",
+   "brand": "Brother",
+   "pec_index": 42,
+   "pec_name": "Flesh Pink"
+  },
+  {
+   "catalog": "107",
+   "name": "Dark Fuchsia",
+   "hex": "#c70156",
+   "brand": "Brother",
+   "pec_index": 51,
+   "pec_name": "Dark Fuchsia"
+  },
+  {
+   "catalog": "030",
+   "name": "Vermilion",
+   "hex": "#fe370f",
+   "brand": "Brother",
+   "pec_index": 28,
+   "pec_name": "Vermilion"
+  },
+  {
+   "catalog": "807",
+   "name": "Carmine",
+   "hex": "#f73866",
+   "brand": "Brother",
+   "pec_index": 48,
+   "pec_name": "Carmine"
+  },
+  {
+   "catalog": "869",
+   "name": "Royal Purple",
+   "hex": "#770176",
+   "brand": "Brother",
+   "pec_index": 22,
+   "pec_name": "Royal Purple"
+  },
+  {
+   "catalog": "620",
+   "name": "Magenta",
+   "hex": "#913697",
+   "brand": "Brother",
+   "pec_index": 7,
+   "pec_name": "Magenta"
+  },
+  {
+   "catalog": "079",
+   "name": "Salmon Pink",
+   "hex": "#fcbbc4",
+   "brand": "Brother",
+   "pec_index": 27,
+   "pec_name": "Salmon Pink"
+  },
+  {
+   "catalog": "333",
+   "name": "Amber Red",
+   "hex": "#b54c64",
+   "brand": "Brother",
+   "pec_index": 49,
+   "pec_name": "Amber Red"
+  },
+  {
+   "catalog": "202",
+   "name": "Lemon Yellow",
+   "hex": "#f0f970",
+   "brand": "Brother",
+   "pec_index": 60,
+   "pec_name": "Lemon Yellow"
+  },
+  {
+   "catalog": "205",
+   "name": "Yellow",
+   "hex": "#ffff00",
+   "brand": "Brother",
+   "pec_index": 13,
+   "pec_name": "Yellow"
+  },
+  {
+   "catalog": "206",
+   "name": "Harvest Gold",
+   "hex": "#ffd911",
+   "brand": "Brother",
+   "pec_index": 58,
+   "pec_name": "Harvest Gold"
+  },
+  {
+   "catalog": "208",
+   "name": "Orange",
+   "hex": "#feba35",
+   "brand": "Brother",
+   "pec_index": 12,
+   "pec_name": "Orange"
+  },
+  {
+   "catalog": "126",
+   "name": "Pumpkin",
+   "hex": "#feb343",
+   "brand": "Brother",
+   "pec_index": 33,
+   "pec_name": "Pumpkin"
+  },
+  {
+   "catalog": "209",
+   "name": "Tangerine",
+   "hex": "#fe9e32",
+   "brand": "Brother",
+   "pec_index": 52,
+   "pec_name": "Tangerine"
+  },
+  {
+   "catalog": "010",
+   "name": "Cream Brown",
+   "hex": "#ffffb3",
+   "brand": "Brother",
+   "pec_index": 18,
+   "pec_name": "Cream Brown"
+  },
+  {
+   "catalog": "812",
+   "name": "Cream Yellow",
+   "hex": "#fff08d",
+   "brand": "Brother",
+   "pec_index": 63,
+   "pec_name": "Cream Yellow"
+  },
+  {
+   "catalog": "348",
+   "name": "Khaki",
+   "hex": "#d0a660",
+   "brand": "Brother",
+   "pec_index": 35,
+   "pec_name": "Khaki"
+  },
+  {
+   "catalog": "214",
+   "name": "Deep Gold",
+   "hex": "#e8a900",
+   "brand": "Brother",
+   "pec_index": 11,
+   "pec_name": "Deep Gold"
+  },
+  {
+   "catalog": "328",
+   "name": "Brass",
+   "hex": "#ba9800",
+   "brand": "Brother",
+   "pec_index": 15,
+   "pec_name": "Brass"
+  },
+  {
+   "catalog": "307",
+   "name": "Linen",
+   "hex": "#fee3c5",
+   "brand": "Brother",
+   "pec_index": 47,
+   "pec_name": "Beige"
+  },
+  {
+   "catalog": "058",
+   "name": "Dark Brown",
+   "hex": "#2a1301",
+   "brand": "Brother",
+   "pec_index": 24,
+   "pec_name": "Dark Brown"
+  },
+  {
+   "catalog": "337",
+   "name": "Reddish Brown",
+   "hex": "#d15c00",
+   "brand": "Brother",
+   "pec_index": 6,
+   "pec_name": "Reddish Brown"
+  },
+  {
+   "catalog": "339",
+   "name": "Clay Brown",
+   "hex": "#d15400",
+   "brand": "Brother",
+   "pec_index": 36,
+   "pec_name": "Clay Brown"
+  },
+  {
+   "catalog": "843",
+   "name": "Beige",
+   "hex": "#efe3b9",
+   "brand": "Brother",
+   "pec_index": 47,
+   "pec_name": "Beige"
+  },
+  {
+   "catalog": "399",
+   "name": "Warm Gray",
+   "hex": "#d8ccc6",
+   "brand": "Brother",
+   "pec_index": 40,
+   "pec_name": "Warm Gray"
+  },
+  {
+   "catalog": "330",
+   "name": "Russet Brown",
+   "hex": "#7d6f00",
+   "brand": "Brother",
+   "pec_index": 17,
+   "pec_name": "Russet Brown"
+  },
+  {
+   "catalog": "323",
+   "name": "Light Brown",
+   "hex": "#b27624",
+   "brand": "Brother",
+   "pec_index": 26,
+   "pec_name": "Light Brown"
+  },
+  {
+   "catalog": "542",
+   "name": "Seacrest",
+   "hex": "#a8ddc4",
+   "brand": "Brother",
+   "pec_index": 31,
+   "pec_name": "Seacrest"
+  },
+  {
+   "catalog": "502",
+   "name": "Mint Green",
+   "hex": "#9ed67d",
+   "brand": "Brother",
+   "pec_index": 10,
+   "pec_name": "Mint Green"
+  },
+  {
+   "catalog": "509",
+   "name": "Leaf Green",
+   "hex": "#66ba49",
+   "brand": "Brother",
+   "pec_index": 37,
+   "pec_name": "Leaf Green"
+  },
+  {
+   "catalog": "519",
+   "name": "Olive Green",
+   "hex": "#132b1a",
+   "brand": "Brother",
+   "pec_index": 50,
+   "pec_name": "Olive Green"
+  },
+  {
+   "catalog": "517",
+   "name": "Dark Olive",
+   "hex": "#435607",
+   "brand": "Brother",
+   "pec_index": 41,
+   "pec_name": "Dark Olive"
+  },
+  {
+   "catalog": "534",
+   "name": "Teal Green",
+   "hex": "#008777",
+   "brand": "Brother",
+   "pec_index": 3,
+   "pec_name": "Teal Green"
+  },
+  {
+   "catalog": "507",
+   "name": "Emerald Green",
+   "hex": "#00673e",
+   "brand": "Brother",
+   "pec_index": 54,
+   "pec_name": "Emerald Green"
+  },
+  {
+   "catalog": "808",
+   "name": "Deep Green",
+   "hex": "#003822",
+   "brand": "Brother",
+   "pec_index": 44,
+   "pec_name": "Deep Green"
+  },
+  {
+   "catalog": "027",
+   "name": "Fresh Green",
+   "hex": "#e3f35b",
+   "brand": "Brother",
+   "pec_index": 61,
+   "pec_name": "Fresh Green"
+  },
+  {
+   "catalog": "513",
+   "name": "Lime Green",
+   "hex": "#70bc1f",
+   "brand": "Brother",
+   "pec_index": 14,
+   "pec_name": "Lime Green"
+  },
+  {
+   "catalog": "515",
+   "name": "Moss Green",
+   "hex": "#2f7e20",
+   "brand": "Brother",
+   "pec_index": 56,
+   "pec_name": "Moss Green"
+  },
+  {
+   "catalog": "405",
+   "name": "Blue",
+   "hex": "#0a55a3",
+   "brand": "Brother",
+   "pec_index": 2,
+   "pec_name": "Blue"
+  },
+  {
+   "catalog": "406",
+   "name": "Ultramarine",
+   "hex": "#0b3d91",
+   "brand": "Brother",
+   "pec_index": 21,
+   "pec_name": "Ultramarine"
+  },
+  {
+   "catalog": "017",
+   "name": "Light Blue",
+   "hex": "#a8deeb",
+   "brand": "Brother",
+   "pec_index": 53,
+   "pec_name": "Light Blue"
+  },
+  {
+   "catalog": "019",
+   "name": "Sky Blue",
+   "hex": "#2584bb",
+   "brand": "Brother",
+   "pec_index": 32,
+   "pec_name": "Sky Blue"
+  },
+  {
+   "catalog": "420",
+   "name": "Electric Blue",
+   "hex": "#095ba6",
+   "brand": "Brother",
+   "pec_index": 59,
+   "pec_name": "Electric Blue"
+  },
+  {
+   "catalog": "415",
+   "name": "Peacock Blue",
+   "hex": "#134a76",
+   "brand": "Brother",
+   "pec_index": 2,
+   "pec_name": "Blue"
+  },
+  {
+   "catalog": "007",
+   "name": "Prussian Blue",
+   "hex": "#0e1f7c",
+   "brand": "Brother",
+   "pec_index": 1,
+   "pec_name": "Prussian Blue"
+  },
+  {
+   "catalog": "070",
+   "name": "Corn Flower",
+   "hex": "#4b6baf",
+   "brand": "Brother",
+   "pec_index": 4,
+   "pec_name": "Cornflower Blue"
+  },
+  {
+   "catalog": "810",
+   "name": "Light Lilac",
+   "hex": "#e49acb",
+   "brand": "Brother",
+   "pec_index": 8,
+   "pec_name": "Light Lilac"
+  },
+  {
+   "catalog": "612",
+   "name": "Lilac",
+   "hex": "#915fac",
+   "brand": "Brother",
+   "pec_index": 9,
+   "pec_name": "Lilac"
+  },
+  {
+   "catalog": "613",
+   "name": "Violet",
+   "hex": "#6a1c8a",
+   "brand": "Brother",
+   "pec_index": 30,
+   "pec_name": "Violet"
+  },
+  {
+   "catalog": "614",
+   "name": "Purple",
+   "hex": "#4e2990",
+   "brand": "Brother",
+   "pec_index": 55,
+   "pec_name": "Purple"
+  },
+  {
+   "catalog": "804",
+   "name": "Lavender",
+   "hex": "#b2afd4",
+   "brand": "Brother",
+   "pec_index": 45,
+   "pec_name": "Lavender"
+  },
+  {
+   "catalog": "607",
+   "name": "Wistaria Violet",
+   "hex": "#686ab0",
+   "brand": "Brother",
+   "pec_index": 46,
+   "pec_name": "Wisteria Violet"
+  },
+  {
+   "catalog": "704",
+   "name": "Pewter",
+   "hex": "#4f5556",
+   "brand": "Brother",
+   "pec_index": 19,
+   "pec_name": "Pewter"
+  },
+  {
+   "catalog": "707",
+   "name": "Dark Gray",
+   "hex": "#293133",
+   "brand": "Brother",
+   "pec_index": 23,
+   "pec_name": "Dark Gray"
+  },
+  {
+   "catalog": "005",
+   "name": "Silver",
+   "hex": "#a8a8a8",
+   "brand": "Brother",
+   "pec_index": 16,
+   "pec_name": "Silver"
+  },
+  {
+   "catalog": "817",
+   "name": "Gray",
+   "hex": "#878787",
+   "brand": "Brother",
+   "pec_index": 39,
+   "pec_name": "Gray"
+  }
+ ]
+}

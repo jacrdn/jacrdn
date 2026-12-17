@@ -1,0 +1,1988 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "Embroidery Studio API",
+    "version": "0.1.0",
+    "summary": "Turns shapes, text and palette images into PES files for a Brother SE700 (100 x 100 mm hoop).",
+    "description": "Units are millimeters, origin at the hoop center, +y down. Read https://jacrdn.com/embroidery/agents.txt first: design rules, worked examples and etiquette. Agents send the user's password as `Authorization: Bearer <password>` and must never store it. Request bodies are limited to 4 MB."
+  },
+  "servers": [
+    {
+      "url": "https://jacrdn.com/api/embroidery"
+    }
+  ],
+  "externalDocs": {
+    "url": "https://jacrdn.com/embroidery/agents.txt",
+    "description": "Instructions for AI agents"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Status check (public)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/threads": {
+      "get": {
+        "operationId": "listThreads",
+        "summary": "Brother thread palette (public)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Threads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Threads"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fonts": {
+      "get": {
+        "operationId": "listFonts",
+        "summary": "Lettering fonts (public)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Fonts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fonts"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Browser login: password -> 1-year session cookie",
+        "description": "For the web UI. Agents should use the Bearer header instead.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Logged in",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "emb_session=...; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000; Path=/"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input; see detail (bad_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong password (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Browser Origin not allowed (forbidden_origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body over 4 MB. Vercel may also answer 413 with a non-JSON body (too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords; see Retry-After (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/digitize/vector": {
+      "post": {
+        "operationId": "digitizeVector",
+        "summary": "Shapes JSON or SVG -> PES",
+        "description": "Shapes are sewn in list order; later shapes sit on top.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VectorRequest"
+              },
+              "example": {
+                "shapes": [
+                  {
+                    "type": "circle",
+                    "cx": 0,
+                    "cy": 0,
+                    "r": 30,
+                    "thread": "800",
+                    "stitch": "fill"
+                  }
+                ],
+                "options": {
+                  "preset": "standard"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Engine result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input; see detail (bad_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong password (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Browser Origin not allowed (forbidden_origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body over 4 MB. Vercel may also answer 413 with a non-JSON body (too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valid input that can't be sewn; see report.errors (cannot_digitize)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords; see Retry-After (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Engine function not available yet (not_implemented)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/digitize/image": {
+      "post": {
+        "operationId": "digitizeImage",
+        "summary": "Palette image -> PES",
+        "description": "A PNG whose opaque pixels are exactly the palette colors. Transparent pixels are not stitched.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageRequest"
+              },
+              "example": {
+                "image_png_base64": "iVBORw0KGgo...",
+                "palette": [
+                  {
+                    "hex": "#2584bb",
+                    "catalog": "019"
+                  }
+                ],
+                "width_mm": 80,
+                "height_mm": 60,
+                "center_mm": [
+                  0,
+                  0
+                ],
+                "rotation_deg": 0,
+                "mirror": false,
+                "options": {
+                  "preset": "standard"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Engine result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input; see detail (bad_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong password (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Browser Origin not allowed (forbidden_origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body over 4 MB. Vercel may also answer 413 with a non-JSON body (too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valid input that can't be sewn; see report.errors (cannot_digitize)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords; see Retry-After (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Engine function not available yet (not_implemented)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/text": {
+      "post": {
+        "operationId": "renderText",
+        "summary": "Lettering -> PES",
+        "description": "One text object, satin lettering.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextRequest"
+              },
+              "example": {
+                "text": "Anna",
+                "font": "script",
+                "height": 16,
+                "thread": "869"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Engine result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input; see detail (bad_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong password (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Browser Origin not allowed (forbidden_origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body over 4 MB. Vercel may also answer 413 with a non-JSON body (too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valid input that can't be sewn; see report.errors (cannot_digitize)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords; see Retry-After (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Engine function not available yet (not_implemented)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preview": {
+      "post": {
+        "operationId": "preview",
+        "summary": "Preview: stats and preview image, no files",
+        "description": "Same as the digitize/text endpoints, selected by kind. Use while iterating.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              },
+              "example": {
+                "kind": "vector",
+                "shapes": [
+                  {
+                    "type": "circle",
+                    "cx": 0,
+                    "cy": 0,
+                    "r": 30,
+                    "thread": "800",
+                    "stitch": "fill"
+                  }
+                ],
+                "options": {
+                  "preset": "standard"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Engine result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input; see detail (bad_request)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong password (auth_required)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Browser Origin not allowed (forbidden_origin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body over 4 MB. Vercel may also answer 413 with a non-JSON body (too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Valid input that can't be sewn; see report.errors (cannot_digitize)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many wrong passwords; see Retry-After (too_many_attempts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Engine crash or other failure (engine_error, internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Engine function not available yet (not_implemented)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server not configured or engine unavailable (not_configured, engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The shared password itself, as the bearer token. Ask the user; never store it."
+      },
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "emb_session",
+        "description": "Set by POST /login (browser UI)."
+      }
+    },
+    "schemas": {
+      "CircleShape": {
+        "type": "object",
+        "description": "Circle centered at (cx, cy), radius r (mm). cx, cy default to 0.",
+        "properties": {
+          "type": {
+            "enum": [
+              "circle"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "cx": {
+            "type": "number"
+          },
+          "cy": {
+            "type": "number"
+          },
+          "r": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "type",
+          "r"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "EllipseShape": {
+        "type": "object",
+        "description": "Axis-aligned ellipse.",
+        "properties": {
+          "type": {
+            "enum": [
+              "ellipse"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "cx": {
+            "type": "number"
+          },
+          "cy": {
+            "type": "number"
+          },
+          "rx": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "ry": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "type",
+          "rx",
+          "ry"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "RectShape": {
+        "type": "object",
+        "description": "Rectangle; (x, y) is the top-left corner. Give width/height (or w/h).",
+        "properties": {
+          "type": {
+            "enum": [
+              "rect",
+              "rectangle"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Rectangle width in mm."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Rectangle height in mm."
+          },
+          "w": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "h": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "stroke_width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Satin border width."
+          }
+        },
+        "required": [
+          "type",
+          "x",
+          "y"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "PolygonShape": {
+        "type": "object",
+        "description": "Closed polygon.",
+        "properties": {
+          "type": {
+            "enum": [
+              "polygon"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3
+          }
+        },
+        "required": [
+          "type",
+          "points"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "LineShape": {
+        "type": "object",
+        "description": "Open polyline. Running stitch by default; satin when width is given.",
+        "properties": {
+          "type": {
+            "enum": [
+              "line",
+              "polyline"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 2
+          }
+        },
+        "required": [
+          "type",
+          "points"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "PathShape": {
+        "type": "object",
+        "description": "SVG path.",
+        "properties": {
+          "type": {
+            "enum": [
+              "path"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "d": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SVG path data in mm. Closed subpaths are areas."
+          }
+        },
+        "required": [
+          "type",
+          "d"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "TextShape": {
+        "type": "object",
+        "description": "Satin lettering; (x, y) is the center of the text.",
+        "properties": {
+          "type": {
+            "enum": [
+              "text"
+            ]
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "stitch": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fill",
+              "satin",
+              "running",
+              "triple"
+            ],
+            "default": "auto"
+          },
+          "angle": {
+            "type": "number",
+            "description": "Fill angle in degrees (fills only)."
+          },
+          "width": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Stroke width in mm for lines/paths, or the border width when a closed shape uses satin."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "font": {
+            "type": "string",
+            "description": "Font id from /fonts (block, bold, script, college) or \"default\"."
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Capital letter height in mm."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "letter_spacing": {
+            "type": "number"
+          },
+          "line_spacing": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "Shape": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CircleShape"
+          },
+          {
+            "$ref": "#/components/schemas/EllipseShape"
+          },
+          {
+            "$ref": "#/components/schemas/RectShape"
+          },
+          {
+            "$ref": "#/components/schemas/PolygonShape"
+          },
+          {
+            "$ref": "#/components/schemas/LineShape"
+          },
+          {
+            "$ref": "#/components/schemas/PathShape"
+          },
+          {
+            "$ref": "#/components/schemas/TextShape"
+          }
+        ]
+      },
+      "Options": {
+        "type": "object",
+        "description": "Unknown options are ignored.",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "light",
+              "dense"
+            ],
+            "description": "standard = woven, light = stretchy knit, dense = towel."
+          },
+          "include_dst": {
+            "type": "boolean",
+            "default": false
+          },
+          "min_area_mm2": {
+            "type": "number"
+          },
+          "density": {
+            "type": "string"
+          }
+        }
+      },
+      "VectorRequest": {
+        "type": "object",
+        "description": "Shapes JSON, or raw SVG. Send exactly one of shapes / svg.",
+        "properties": {
+          "shapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shape"
+            },
+            "minItems": 1,
+            "maxItems": 2000
+          },
+          "svg": {
+            "type": "string",
+            "minLength": 1
+          },
+          "width_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "SVG only: target width."
+          },
+          "height_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "SVG only: target height."
+          },
+          "center_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "shapes"
+            ]
+          },
+          {
+            "required": [
+              "svg"
+            ]
+          }
+        ]
+      },
+      "ImageRequest": {
+        "type": "object",
+        "required": [
+          "image_png_base64",
+          "palette",
+          "width_mm",
+          "height_mm"
+        ],
+        "properties": {
+          "image_png_base64": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Base64 PNG (a data:image/png;base64, URL is also accepted). Every opaque pixel must be one of the palette colors."
+          },
+          "palette": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "hex"
+              ],
+              "properties": {
+                "hex": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "catalog": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,3}$",
+                  "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+                }
+              }
+            }
+          },
+          "width_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "height_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "center_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "rotation_deg": {
+            "type": "number"
+          },
+          "mirror": {
+            "type": "boolean"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          }
+        }
+      },
+      "TextRequest": {
+        "type": "object",
+        "required": [
+          "text",
+          "height"
+        ],
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "thread"
+                ]
+              },
+              {
+                "required": [
+                  "hex"
+                ]
+              },
+              {
+                "required": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "height": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "font": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string",
+            "pattern": "^[0-9]{1,3}$",
+            "description": "Brother catalog number from /threads, e.g. \"900\". Leading zeros may be omitted."
+          },
+          "hex": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Color; the nearest Brother thread is used."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "letter_spacing": {
+            "type": "number"
+          },
+          "line_spacing": {
+            "type": "number"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          }
+        }
+      },
+      "PreviewRequest": {
+        "description": "Any digitize/text request plus kind. Returns the result without pes_base64/dst_base64.",
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "vector"
+                  }
+                }
+              },
+              {
+                "$ref": "#/components/schemas/VectorRequest"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "image"
+                  }
+                }
+              },
+              {
+                "$ref": "#/components/schemas/ImageRequest"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "text"
+                  }
+                }
+              },
+              {
+                "$ref": "#/components/schemas/TextRequest"
+              }
+            ]
+          }
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Warning": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "OUT_OF_HOOP, TOO_DENSE, TOO_SMALL_DETAIL, TEXT_TOO_SMALL, TEXT_TOO_LARGE, TOO_MANY_COLORS, TOO_MANY_TRIMS, SHORT_STITCHES, LONG_STITCHES"
+          },
+          "message": {
+            "type": "string"
+          },
+          "where_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "stitch_count": {
+            "type": "integer"
+          },
+          "color_changes": {
+            "type": "integer"
+          },
+          "trims": {
+            "type": "integer"
+          },
+          "jumps": {
+            "type": "integer"
+          },
+          "width_mm": {
+            "type": "number"
+          },
+          "height_mm": {
+            "type": "number"
+          },
+          "est_minutes": {
+            "type": "number"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            }
+          }
+        }
+      },
+      "StitchPlan": {
+        "type": "object",
+        "properties": {
+          "bounds_mm": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalog": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "hex": {
+                  "type": "string"
+                },
+                "stitches": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "jumps_after": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "required": [
+          "ok",
+          "report"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "pes_base64": {
+            "type": "string",
+            "description": "PES v6 file. Not present in /preview."
+          },
+          "dst_base64": {
+            "type": "string",
+            "description": "Only with options.include_dst. Not present in /preview."
+          },
+          "preview_png_base64": {
+            "type": "string",
+            "description": "Stitch preview, at most 1024 px."
+          },
+          "stitch_plan": {
+            "$ref": "#/components/schemas/StitchPlan"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "bad_request",
+              "auth_required",
+              "forbidden_origin",
+              "not_found",
+              "method_not_allowed",
+              "too_large",
+              "cannot_digitize",
+              "too_many_attempts",
+              "engine_error",
+              "internal_error",
+              "not_implemented",
+              "not_configured",
+              "engine_unavailable"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          }
+        }
+      },
+      "Thread": {
+        "type": "object",
+        "required": [
+          "catalog",
+          "name",
+          "hex"
+        ],
+        "properties": {
+          "catalog": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hex": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "pec_index": {
+            "type": "integer"
+          }
+        }
+      },
+      "Threads": {
+        "type": "object",
+        "required": [
+          "threads"
+        ],
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Thread"
+            }
+          }
+        }
+      },
+      "Fonts": {
+        "type": "object",
+        "required": [
+          "fonts"
+        ],
+        "properties": {
+          "default": {
+            "type": "string"
+          },
+          "fonts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "min_height_mm": {
+                  "type": "number"
+                },
+                "max_height_mm": {
+                  "type": "number"
+                },
+                "height_means": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "ok",
+          "version"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

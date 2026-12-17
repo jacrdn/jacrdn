@@ -1,0 +1,22 @@
+# Python dependencies for the Vercel function api/embroidery/index.py.
+# Vercel installs this file (repo root) for every Python function under /api.
+#
+# The API layer itself uses only the standard library. Everything below is the
+# engine's runtime set, copied from engine/requirements.txt (keep them in sync).
+# Ink/Stitch and inkex are vendored in engine/vendor/, not installed.
+#
+# Runtime packages only: no pytest or dev tools (engine/requirements-dev.txt).
+# Don't add flask, fastapi or django: see docs/embroidery/HOSTING.md.
+# Budget: under 200 MB for the whole function bundle (Vercel's normal limit is 225 MB).
+numpy==2.5.5
+pillow==13.0.0
+shapely==2.2.0
+networkx==3.7
+lxml==6.2.1
+pystitch==1.0.1
+platformdirs==4.15.1
+colormath2==3.0.3
+trimesh==5.2.5
+diskcache==5.6.4
+cssselect==1.6.0
+tinycss2==1.5.1

@@ -103,3 +103,41 @@ def test_no_stitch_over_7mm_in_wide_satins(cat):
     seq_ok = cat["report"]["stitch_length_mm"]["long_count"] == 0
     assert seq_ok, cat["report"]["stitch_length_mm"]
     assert not re.search("LONG_STITCHES", str(cat["report"]["warnings"]))
+
+
+def _line(pts, step=2.0):
+    out = []
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        n = max(1, round(((xb - xa) ** 2 + (yb - ya) ** 2) ** 0.5 / step))
+        out += [(xa + (xb - xa) * k / n, ya + (yb - ya) * k / n, STITCH) for k in range(1, n + 1)]
+    return out
+
+
+def test_travel_retraces_same_color_line_instead_of_trimming():
+    # outline piece 1 runs (0,0)->(10,0)->(10,10); piece 2 starts back at (0,0) and runs down.
+    # Nothing covers the fabric, but going back along piece 1 is invisible (same thread on itself).
+    pts = [(0, 0, JUMP), (0, 0, STITCH)] + _line([(0, 0), (10, 0), (10, 10)])
+    pts += [(10, 10, TRIM), (0, 0, JUMP), (0, 0, STITCH)] + _line([(0, 0), (0, -10)])
+    plan, n = hide_travel(StitchPlan([_plan(pts)]))
+    assert n == 1
+    run = plan.runs[0]
+    assert TRIM not in run.cmds
+    # every travel needle point lies on piece 1, and no travel stitch is tiny
+    pts = list(zip(run.xs, run.ys))
+    e = next(i for i, p in enumerate(pts) if p == (10, 10))  # end of piece 1
+    f = next(i for i in range(e, len(pts)) if abs(pts[i][0]) < 1e-6 and abs(pts[i][1]) < 1e-6)
+    travel = pts[e:f + 1]
+    for x, y in travel:
+        assert (abs(y) < 0.05 and -0.05 <= x <= 10.05) or (abs(x - 10) < 0.05 and -0.05 <= y <= 10.05)
+    gaps = [((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 for (x0, y0), (x1, y1) in zip(travel, travel[1:])]
+    assert min(gaps) >= 0.5
+
+
+def test_travel_does_not_cut_across_bare_fabric_to_shorten_a_retrace():
+    # an L-shaped piece; the straight shortcut back to its start crosses bare fabric
+    pts = [(0, 0, JUMP), (0, 0, STITCH)] + _line([(0, 0), (10, 0), (10, 10)])
+    pts += [(10, 10, TRIM), (0, 0.4, JUMP), (0, 0.4, STITCH)] + _line([(0, 0.4), (0, 10)])
+    plan, _ = hide_travel(StitchPlan([_plan(pts)]))
+    run = plan.runs[0]
+    for x, y in zip(run.xs, run.ys):  # nothing strays into the open middle of the L
+        assert not (1 < x < 9 and 1 < y < 9)

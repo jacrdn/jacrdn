@@ -171,7 +171,7 @@ def run_inkstitch(design: Design) -> StitchPlan:
     ours = _convert(plan, design)
     if design.preset.travel_under:
         from .travel import hide_travel
-        ours, _ = hide_travel(ours)
+        ours, _ = hide_travel(ours, regions=design.info.get("_regions"))
     return normalize_moves(ours)
 
 

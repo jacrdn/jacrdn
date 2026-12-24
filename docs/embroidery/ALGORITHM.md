@@ -182,13 +182,23 @@ glyphs are hand-digitized satins.
 - Converting the stitch plan:
   - same-color moves up to 3 mm (`collapse_mm`) are sewn as travel stitches
   - duplicate points under 0.05 mm are dropped
-  - **travel under** (`travel.py`): every other same-color move is checked for a hidden
-    route. Walking the plan backwards on a 0.4 mm grid, we track how much thread is sewn
-    after each point. A Dijkstra search looks for a path through cells that later stitching
-    covers densely (and whose covering thread is at most 30 L* lighter than the travel
-    thread), or that this color already covered (cost x4). If the path is at most
-    2 x the straight distance + 6 mm, the move becomes a 2 mm running stitch. This mostly
-    routes travel along borders that a later outline covers, the way digitizers do it.
+  - **travel under / retrace** (`travel.py`): every other same-color move is checked for
+    an invisible route. Walking the plan backwards on a 0.4 mm grid, we track how much
+    thread is sewn after each point.
+    - Search: Dijkstra over a hybrid graph. Grid cells cost 1 where later stitching covers
+      densely (its thread at most 30 L* lighter than the travel), 3 inside this color's own
+      area of the artwork, and 4 where this color already covered; cells at the edge of a
+      dense area cost 2x. The needle points of this color's stitches are nodes too, joined
+      along their stitches (cost 2: retracing, the way outlines are routed) and to needle
+      points within 0.4 mm (their threads already touch).
+    - Check (exact): every stitch is a 0.4 mm ribbon. The travel's ribbon must lie inside
+      the ribbons of stitches sewn after it (lightness rule), earlier stitches of its own
+      color, or its color's area in the artwork. Allowed: 0.2 mm at each end, and at most
+      0.02 mm² in total. Grid-only checks let ~0.15 mm slivers of dark thread show beside
+      outlines, so they were replaced by this one.
+    - A path at most 3x the straight distance + 10 mm (max 80 mm) becomes a running
+      stitch: 2 mm on open stretches (corners under 1 mm dropped), along retraced stitches
+      with corners at least 0.6 mm apart.
   - every remaining move becomes exactly one TRIM + JUMP (`plan.normalize_moves`); the
     first move of a color is a plain jump.
 - PES encoding: pystitch's PEC encoder writes every jump as a trim-jump (`0x20`) and
@@ -258,7 +268,7 @@ ratio ours / professional:
 | Fill stitch length | 0.87 | 0.98 | ~4 mm |
 | Thread per mm² covered | 0.91 | 1.00 | |
 | Layers p50 / p90 / 4 mm peak | 0.98 / 1.00 / 1.03 | 1.07 / 1.03 / 1.04 | |
-| Trims (cuts in the file) | **10.4** (678 vs 67 total) | 3.25 (252 total) | encoder fix + travel under |
+| Trims (cuts in the file) | **10.4** (678 vs 67 total) | 3.25 (252 total), then **2.33** (188) | encoder fix + travel under, then retrace routing |
 | Stitches under 0.5 mm | 5.9 | 2.4 | min stitch 0.3 -> 0.45 mm |
 | Stitches over 7 mm | 33 | **0** | satin + underlay split |
 | Satin share of stitches | 25 | 24 | still open, see below |
@@ -287,9 +297,14 @@ Still open, in order of value:
    11.3k), 38 -> 16 trims. Uniform lines 1.1-2.5 mm wide stay narrow satin (the
    professionals use satin from ~1.5 mm). Short stitches: 2.36 -> 2.84 median ratio, but
    only because SwirlyButterflies' pro value is tiny (0.3%; ours 1.3%).
-3. **Remaining trims** (3x) are mostly between separate pieces of the top outline color,
-   which nothing later covers. Ordering pieces so each starts near the last one, and
-   routing outlines as one network with retracing (Ink/Stitch's auto-route), would cut them.
+3. **Remaining trims** (2.3x, was 3.25x). Retracing same-color stitching and the
+   exact ribbon check cut them by 29% (CuddleBear 38 -> 19, JungleFlora 52 -> 39, Bunnies
+   37 -> 26, hohoho 28 -> 26, Monkey 35 -> 30). Visible travel stays a hairline (<= 0.3 mm² bare
+   fabric, <= 0.2 mm² other color per design, vs <= 0.08 / 0.04 before). What is left:
+   long jumps between separate motifs (stars, flowers 30-50 mm apart), which digitizers
+   avoid by sequencing, and moves where the only connection would show. Next: order pieces
+   by geometric distance and choose entry/exit points (sequencing.py uses one anchor point
+   per object), and route outline networks as one path.
 4. ~~**Short stitches.**~~ Fixed: after the satin and outline changes, 6.3k of 6.7k raw
    stitches under 0.5 mm came from tatami row ends (rows clipped at the shape edge), not
    satin. Raising the global minimum stitch from 0.45 to 0.55 mm took the median ratio

@@ -296,4 +296,5 @@ def _stack_and_build(design: Design, areas):
     vary_fill_angles(objects)
     expand_under_later(objects, footprints, design.preset.overlap_mm)
     design.objects = objects
+    design.info["_regions"] = [(thread.hex, poly) for thread, poly in areas]  # for travel.py
 

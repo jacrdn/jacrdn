@@ -271,6 +271,25 @@
   z-index: 2;
 }
 
+/* Shown while Shift (add) or Option (subtract) is held over the canvas. */
+.modeBadge {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  background: var(--e-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.modeBadgeSub {
+  background: var(--e-danger);
+}
+
 .busy {
   position: absolute;
   left: 50%;
@@ -478,6 +497,20 @@
   background: var(--e-panel);
   color: var(--e-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* A mode forced for the moment by a held modifier key. */
+.segHeld {
+  background: var(--e-accent-soft);
+  color: var(--e-accent);
+  box-shadow: inset 0 0 0 1.5px var(--e-accent);
+}
+
+/* Keyboard tips: only where there is a mouse/trackpad (hidden on phones and tablets). */
+@media (hover: none), (pointer: coarse) {
+  .desktopOnly {
+    display: none;
+  }
 }
 
 .slider {

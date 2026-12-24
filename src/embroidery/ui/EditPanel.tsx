@@ -44,6 +44,11 @@ export function UploadButton({ big = false, label = "Choose a photo" }: { big?: 
   );
 }
 
+/** "Option" on a Mac keyboard, "Alt" elsewhere. */
+function altKeyName() {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "Option" : "Alt";
+}
+
 export default function EditPanel() {
   const s = useStudio();
   if (!s.image) {
@@ -122,8 +127,9 @@ export default function EditPanel() {
               <button
                 key={m}
                 type="button"
-                className={`${styles.segBtn} ${s.selectMode === m ? styles.segOn : ""}`}
+                className={`${styles.segBtn} ${s.heldMode ? (s.heldMode === m ? styles.segHeld : "") : s.selectMode === m ? styles.segOn : ""}`}
                 aria-pressed={s.selectMode === m}
+                data-held={s.heldMode === m ? "true" : undefined}
                 data-agent={`select-mode-${m}`}
                 onClick={() => {
                   s.selectMode = m;
@@ -134,6 +140,9 @@ export default function EditPanel() {
               </button>
             ))}
           </div>
+          <p className={`${styles.note} ${styles.desktopOnly}`} style={{ flexBasis: "100%" }} data-agent="select-mode-tip">
+            Hold Shift to add to the selection, {altKeyName()} to remove from it.
+          </p>
         </div>
       )}
 

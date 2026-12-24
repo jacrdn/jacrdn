@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { isMock } from "../api";
+import { countSelected, type Pt, type SelectMode } from "../selection";
 import { STEPS, getStudio, type SizeState, type Step } from "../store";
 import EditorCanvas from "./EditorCanvas";
 import EditPanel from "./EditPanel";
@@ -28,10 +29,30 @@ function installAgentApi() {
       await ensureStep("edit");
       return s.crop({ x: rect.x, y: rect.y, w: rect.width ?? rect.w ?? 0, h: rect.height ?? rect.h ?? 0 });
     },
-    async selectColor(o: { x: number; y: number; tolerance?: number; contiguous?: boolean }) {
+    /** mode: "new" | "add" | "subtract" (default: the panel's mode), like Shift / Option-click. */
+    async selectColor(o: { x: number; y: number; tolerance?: number; contiguous?: boolean; mode?: SelectMode }) {
       await ensureStep("edit");
       if (s.tool !== "color") s.setTool("color");
-      return { selected_pixels: s.selectColorAt(o.x, o.y, { tolerance: o.tolerance, contiguous: o.contiguous }) };
+      return { selected_pixels: s.selectColorAt(o.x, o.y, { tolerance: o.tolerance, contiguous: o.contiguous, mode: o.mode }) };
+    },
+    /** Select a rect / ellipse ({x, y, width, height}) or a polygon ({points: [[x, y], ...]}), in image pixels. */
+    async selectShape(o: {
+      shape: "rect" | "ellipse" | "polygon";
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+      points?: Pt[];
+      mode?: SelectMode;
+    }) {
+      await ensureStep("edit");
+      if (o.shape === "polygon") {
+        if (!o.points || o.points.length < 3) throw new Error("polygon needs at least 3 points");
+        s.applyShape({ kind: "poly", points: o.points }, o.mode);
+      } else {
+        s.applyShape({ kind: o.shape, x: o.x ?? 0, y: o.y ?? 0, w: o.width ?? 0, h: o.height ?? 0 }, o.mode);
+      }
+      return { selected_pixels: s.selection ? countSelected(s.selection) : 0 };
     },
     async deleteSelection() {
       await ensureStep("edit");

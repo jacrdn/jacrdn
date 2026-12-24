@@ -118,6 +118,8 @@ export class Studio {
   limit: Mask | null = null;
   tool: Tool = "move";
   selectMode: SelectMode = "new";
+  /** Mode forced by a held modifier key (Shift = add, Option/Alt = subtract); desktop feedback only. */
+  heldMode: SelectMode | null = null;
   tolerance = 14;
   contiguous = true;
   cropSquare = false;
@@ -379,19 +381,26 @@ export class Studio {
     this.emit();
   }
 
-  applyShape(shape: Shape) {
+  /** `mode` overrides the panel's selection mode for this one selection (modifier keys, agents). */
+  applyShape(shape: Shape, mode?: SelectMode | null) {
     if (!this.image) return;
     const m = rasterizeShape(shape, this.image.width, this.image.height);
-    this.selection = combine(this.selection, m, this.selectMode);
+    this.selection = combine(this.selection, m, mode ?? this.selectMode);
     this.emit();
   }
 
-  selectColorAt(x: number, y: number, opts?: { tolerance?: number; contiguous?: boolean }) {
+  setHeldMode(mode: SelectMode | null) {
+    if (mode === this.heldMode) return;
+    this.heldMode = mode;
+    this.emit();
+  }
+
+  selectColorAt(x: number, y: number, opts?: { tolerance?: number; contiguous?: boolean; mode?: SelectMode | null }) {
     if (!this.image) return 0;
     if (opts?.tolerance != null) this.tolerance = opts.tolerance;
     if (opts?.contiguous != null) this.contiguous = opts.contiguous;
     const m = colorSelect(this.image, { x, y, tolerance: this.tolerance, contiguous: this.contiguous, limit: this.limit });
-    this.selection = combine(this.selection, m, this.selectMode);
+    this.selection = combine(this.selection, m, opts?.mode ?? this.selectMode);
     this.emit();
     return countSelected(this.selection);
   }

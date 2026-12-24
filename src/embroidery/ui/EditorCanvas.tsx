@@ -1,7 +1,7 @@
 "use client";
 // Canvas 2D editor: zoom/pan (pinch, drag, wheel, trackpad), selections, color select, crop.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { renderMaskOverlay, type Mask, type Pt } from "../selection";
+import { modeFromKeys, renderMaskOverlay, type Mask, type Pt, type SelectMode } from "../selection";
 import type { Box } from "../history";
 import { Icon } from "./icons";
 import styles from "./studio.module.css";
@@ -10,9 +10,9 @@ import { checkerTile, sizeCanvas, useStudio } from "./useStudio";
 type Gesture =
   | { kind: "pan"; sx: number; sy: number; tx0: number; ty0: number }
   | { kind: "pinch"; d0: number; s0: number; ix: number; iy: number }
-  | { kind: "box"; x0: number; y0: number; x1: number; y1: number }
-  | { kind: "lasso"; pts: Pt[] }
-  | { kind: "tap"; sx: number; sy: number; tx0: number; ty0: number; panning: boolean }
+  | { kind: "box"; x0: number; y0: number; x1: number; y1: number; mode: SelectMode | null }
+  | { kind: "lasso"; pts: Pt[]; mode: SelectMode | null }
+  | { kind: "tap"; sx: number; sy: number; tx0: number; ty0: number; panning: boolean; mode: SelectMode | null }
   | { kind: "polyTap"; sx: number; sy: number }
   | { kind: "cropNew"; x0: number; y0: number }
   | { kind: "cropMove"; sx: number; sy: number; r0: Box };
@@ -26,6 +26,9 @@ export default function EditorCanvas() {
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<Gesture | null>(null);
   const poly = useRef<Pt[]>([]);
+  // Modifier held when the polygon's first corner was placed (Shift = add, Option = subtract).
+  // It applies when the shape closes, even if the key was released in between.
+  const polyMode = useRef<SelectMode | null>(null);
   const hover = useRef<Pt | null>(null);
   // Polygon closing: how near (screen px) a tap must be to the first point. Fingers are
   // less precise than a mouse, so touch gets a bigger target.
@@ -275,8 +278,9 @@ export default function EditorCanvas() {
   };
 
   const closePolygon = useCallback(() => {
-    if (poly.current.length >= 3) s.applyShape({ kind: "poly", points: poly.current });
+    if (poly.current.length >= 3) s.applyShape({ kind: "poly", points: poly.current }, polyMode.current);
     poly.current = [];
+    polyMode.current = null;
     hover.current = null;
     lastPolyTap.current = null;
     setPolyCount(0);
@@ -327,16 +331,20 @@ export default function EditorCanvas() {
     if (ptrs.current.size > 2) return;
     const [ix, iy] = toImg(p.x, p.y);
     const tool = s.tool;
+    // Shift adds to the selection, Option/Alt subtracts, for this one selection only.
+    const mode = modeFromKeys(e.shiftKey, e.altKey);
+    if (e.pointerType === "mouse") s.setHeldMode(mode);
     if (e.button === 1 || spaceDown.current || tool === "move") {
       gesture.current = { kind: "pan", sx: p.x, sy: p.y, tx0: view.tx, ty0: view.ty };
     } else if (tool === "rect" || tool === "ellipse") {
-      gesture.current = { kind: "box", x0: ix, y0: iy, x1: ix, y1: iy };
+      gesture.current = { kind: "box", x0: ix, y0: iy, x1: ix, y1: iy, mode };
     } else if (tool === "lasso") {
-      gesture.current = { kind: "lasso", pts: [clampImg([ix, iy])] };
+      gesture.current = { kind: "lasso", pts: [clampImg([ix, iy])], mode };
     } else if (tool === "polygon") {
+      if (!poly.current.length) polyMode.current = mode;
       gesture.current = { kind: "polyTap", sx: p.x, sy: p.y };
     } else if (tool === "color") {
-      gesture.current = { kind: "tap", sx: p.x, sy: p.y, tx0: view.tx, ty0: view.ty, panning: false };
+      gesture.current = { kind: "tap", sx: p.x, sy: p.y, tx0: view.tx, ty0: view.ty, panning: false, mode };
     } else if (tool === "crop") {
       const r = s.cropRect;
       if (r && ix >= r.x && ix <= r.x + r.w && iy >= r.y && iy <= r.y + r.h) gesture.current = { kind: "cropMove", sx: ix, sy: iy, r0: { ...r } };
@@ -346,6 +354,8 @@ export default function EditorCanvas() {
 
   const onPointerMove = (e: React.PointerEvent) => {
     const p = local(e);
+    // Keep the modifier feedback right even if the key went down while the page lacked focus.
+    if (e.pointerType === "mouse") s.setHeldMode(modeFromKeys(e.shiftKey, e.altKey));
     if (!ptrs.current.has(e.pointerId)) {
       if (s.tool === "polygon" && poly.current.length && e.pointerType === "mouse") {
         hover.current = toImg(p.x, p.y);
@@ -430,13 +440,13 @@ export default function EditorCanvas() {
     if (g.kind === "box") {
       const w = Math.abs(g.x1 - g.x0), h = Math.abs(g.y1 - g.y0);
       if (w * view.scale < 4 && h * view.scale < 4) {
-        if (s.selectMode === "new") s.clearSelection();
+        if ((g.mode ?? s.selectMode) === "new") s.clearSelection();
       } else {
-        s.applyShape({ kind: s.tool === "ellipse" ? "ellipse" : "rect", x: Math.min(g.x0, g.x1), y: Math.min(g.y0, g.y1), w, h });
+        s.applyShape({ kind: s.tool === "ellipse" ? "ellipse" : "rect", x: Math.min(g.x0, g.x1), y: Math.min(g.y0, g.y1), w, h }, g.mode);
       }
     } else if (g.kind === "lasso") {
-      if (g.pts.length >= 3) s.applyShape({ kind: "poly", points: g.pts });
-      else if (s.selectMode === "new") s.clearSelection();
+      if (g.pts.length >= 3) s.applyShape({ kind: "poly", points: g.pts }, g.mode);
+      else if ((g.mode ?? s.selectMode) === "new") s.clearSelection();
     } else if (g.kind === "polyTap") {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < 10) {
         const pt = clampImg(toImg(p.x, p.y));
@@ -459,7 +469,7 @@ export default function EditorCanvas() {
     } else if (g.kind === "tap" && !g.panning) {
       const [x, y] = toImg(p.x, p.y);
       const img = s.image!;
-      if (x >= 0 && y >= 0 && x < img.width && y < img.height) s.selectColorAt(x, y);
+      if (x >= 0 && y >= 0 && x < img.width && y < img.height) s.selectColorAt(x, y, { mode: g.mode });
     } else if (g.kind === "cropNew" || g.kind === "cropMove") {
       const r = s.cropRect;
       if (r && (r.w * view.scale < 6 || r.h * view.scale < 6)) s.cropRect = null;
@@ -514,6 +524,7 @@ export default function EditorCanvas() {
   useEffect(() => {
     const isField = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
     const down = (e: KeyboardEvent) => {
+      if (e.key === "Shift" || e.key === "Alt") s.setHeldMode(modeFromKeys(e.shiftKey, e.altKey));
       if (isField(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (e.code === "Space") {
@@ -531,6 +542,7 @@ export default function EditorCanvas() {
       } else if (e.key === "Escape") {
         if (poly.current.length) {
           poly.current = [];
+          polyMode.current = null;
           setPolyCount(0);
           invalidate();
         } else if (s.cropRect) {
@@ -550,12 +562,17 @@ export default function EditorCanvas() {
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") spaceDown.current = false;
+      if (e.key === "Shift" || e.key === "Alt") s.setHeldMode(modeFromKeys(e.shiftKey, e.altKey));
     };
+    // Keys released while the window is in the background never send keyup.
+    const blur = () => s.setHeldMode(null);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, [s, view, zoomAt, fit, invalidate, closePolygon]);
 
@@ -588,6 +605,11 @@ export default function EditorCanvas() {
 
   const cursorClass = s.tool === "move" ? styles.canvasMove : styles.canvasDraw;
 
+  // "+ Add" / "− Subtract" badge while a modifier is held (or a polygon started with one is open).
+  const selTool = s.tool === "color" || s.tool === "rect" || s.tool === "ellipse" || s.tool === "lasso" || s.tool === "polygon";
+  const badgeMode = selTool ? (s.tool === "polygon" && polyCount > 0 && polyMode.current) || s.heldMode : null;
+  const badge = badgeMode === "add" ? "+ Add" : badgeMode === "subtract" ? "\u2212 Subtract" : null;
+
   return (
     <div
       ref={wrapRef}
@@ -611,6 +633,11 @@ export default function EditorCanvas() {
         onContextMenu={(e) => e.preventDefault()}
       />
       {s.image && hint && <div className={styles.stageHint}>{hint}</div>}
+      {s.image && badge && (
+        <div className={`${styles.modeBadge} ${badgeMode === "subtract" ? styles.modeBadgeSub : ""}`} data-agent="select-mode-badge" aria-live="polite">
+          {badge}
+        </div>
+      )}
       {s.image && (
         <div className={styles.zoomBar}>
           <button type="button" className={styles.floatBtn} data-agent="zoom-in" aria-label="Zoom in" onClick={() => zoomAt(1.4, view.width / 2, view.height / 2)}>

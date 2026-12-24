@@ -140,6 +140,11 @@ longest side before sending.
 
 ## Browser agent hooks (UI)
 - Every interactive control has a `data-agent="<stable-name>"` attribute.
+- Selection modifiers (desktop): Shift while clicking or dragging with any selection tool (color,
+  rect, ellipse, lasso, polygon) adds to the selection, Option/Alt subtracts; both or neither use the
+  panel's New / Add / Subtract mode. Polygon takes the modifier held at its first corner. The
+  agent calls take the same choice as `mode: "new" | "add" | "subtract"`.
 - `window.embroidery` exposes: `loadImage(urlOrDataUrl)`, `crop(rect)`,
-  `selectColor({x,y,tolerance,contiguous})`, `deleteSelection()`, `setColors(n)`,
+  `selectColor({x,y,tolerance,contiguous,mode})`, `selectShape({shape,x,y,width,height,points,mode})`,
+  `deleteSelection()`, `setColors(n)`,
   `mergeColors([hex...])`, `setSize({width_mm})`, `convert()`, `downloadPES()`, `getState()`.

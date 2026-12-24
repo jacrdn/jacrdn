@@ -426,8 +426,18 @@ All methods are async (await them) unless noted.
   loadImage(urlOrDataUrl)                       load a picture: a data: URL, or an https URL
                                                 that allows cross-origin fetch (CORS)
   crop({x, y, width, height})                   crop in image pixels
-  selectColor({x, y, tolerance, contiguous})    select pixels like the color at (x, y)
+  selectColor({x, y, tolerance, contiguous, mode})
+                                                select pixels like the color at (x, y)
                                                 -> {selected_pixels}
+  selectShape({shape, x, y, width, height, points, mode})
+                                                shape "rect" | "ellipse" (x, y, width, height)
+                                                or "polygon" (points: [[x, y], ...], 3 or more)
+                                                -> {selected_pixels}
+                                                mode (both calls): "new" replaces the selection,
+                                                "add" adds to it, "subtract" removes from it.
+                                                Default: the mode chosen in the panel. People do
+                                                the same with Shift-click (add) and Option-click
+                                                (subtract) on any selection tool.
   deleteSelection()                             make the selection transparent (not stitched)
   keepSelection()                               keep only the selection
   removeBackground()                            delete the most common corner color everywhere
@@ -476,7 +486,9 @@ it with [data-agent="name"].
                editor-canvas, zoom-in, zoom-out, zoom-fit, undo, redo,
                tool-move, tool-color, tool-lasso, tool-polygon, tool-rect,
                tool-ellipse, tool-crop, select-mode-new, select-mode-add,
-               select-mode-subtract, selection-invert, selection-clear,
+               select-mode-subtract, select-mode-badge (shown while Shift
+               or Option is held), select-mode-tip, selection-invert,
+               selection-clear,
                color-tolerance, polygon-close, crop-free, crop-square,
                crop-apply, crop-cancel, remove-background, start-over
   Threads:     colors-count, colors-minus, colors-plus, colors-auto,

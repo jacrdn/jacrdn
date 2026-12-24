@@ -32,6 +32,15 @@ export function rasterizeShape(shape: Shape, W: number, H: number): Mask {
   return m;
 }
 
+/**
+ * Photoshop-style modifier override: Shift adds, Option/Alt subtracts. Both held (or neither)
+ * means "use the mode chosen in the panel" (null).
+ */
+export function modeFromKeys(shift: boolean, alt: boolean): SelectMode | null {
+  if (shift === alt) return null;
+  return shift ? "add" : "subtract";
+}
+
 export function combine(prev: Mask | null, next: Mask, mode: SelectMode): Mask | null {
   if (mode === "new" || !prev) return mode === "subtract" ? prev : next;
   const out = new Uint8Array(next.length);

@@ -274,6 +274,21 @@ ratio ours / professional:
 | Satin share of stitches | 25 | 24 | still open, see below |
 | Stitch count / est. time | 1.17 / 1.35 | 1.25 / 1.24 | |
 
+**All fixes combined (2026-12-24, second round):** satin vs fill, thin outlines, trims
+(travel along same-color stitching), minimum stitch 0.55 mm, and despeckle no longer
+filling the pockets inside V-shaped fur spikes (they merged into the outline, which turned
+each spike into a solid wedge that traced as a stub). Totals over the 14 designs:
+
+| | Professional | Before (morning) | Now |
+|---|---|---|---|
+| Stitches | 83.2k | 109.8k | 83.9k |
+| Est. time (min) | 172 | 220 | 171 |
+| Trims | 67 | 252 | 129 |
+
+Median ratios now: trims 1.75, jumps 1.37, stitches under 0.5 mm 1.4, over 7 mm 0, satin
+share 3.4 (narrow satins the pros also use, plus JungleFlora), fill spacing 1.09, thread
+per mm² 0.86 (slightly lighter than the pros: they bean their outlines and fill at 0.20 mm).
+
 Satin peak-to-peak spacing already matched (0.41 vs 0.40-0.50 mm); it is unchanged.
 
 Still open, in order of value:

@@ -7,7 +7,7 @@ SE700 refuses version 6.
 | | |
 |---|---|
 | Size | 80.4 x 80.4 mm (fits the 4x4" / 100 x 100 mm hoop) |
-| Stitches | 3842 |
+| Stitches | 3824 |
 | Colors | 3 (2 color changes) |
 | Trims | 1 |
 | Estimated time | about 7 minutes |
@@ -21,8 +21,8 @@ SE700 refuses version 6.
 | # | Thread | Hex | Stitches |
 |---|---|---|---|
 | 1 | Brother Embroidery thread #405 Blue | `#0a55a3` | 1630 |
-| 2 | Brother Embroidery thread #800 Red | `#ed171f` | 1020 |
-| 3 | Brother Embroidery thread #900 Black | `#000000` | 1192 |
+| 2 | Brother Embroidery thread #800 Red | `#ed171f` | 1003 |
+| 3 | Brother Embroidery thread #900 Black | `#000000` | 1191 |
 
 ## What this tests
 

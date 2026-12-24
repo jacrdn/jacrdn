@@ -36,6 +36,7 @@ WORK_PX_PER_MM = 10.0
 MAX_WORK_PX = 1400
 MAX_AREAS = 250          # above this many separate areas, speck cleanup gets more aggressive
 BG = -1
+LINE_WIDTH_MM = 1.2      # despeckle: neighbors thinner than this on average are outlines (see _despeckle)
 
 
 def decode_png(b64: str) -> np.ndarray:
@@ -88,8 +89,13 @@ def _resample_labels(labels: np.ndarray, n_labels: int, W: int, H: int) -> np.nd
     return out
 
 
-def _despeckle(faces, min_area_px: float):
+def _despeckle(faces, min_area_px: float, line_width_px: float = 0.0):
     """Merge faces below min_area into the neighbor sharing the longest border.
+
+    Neighbors that are thin lines (mean width 2 x area / perimeter < line_width_px) are
+    only used when nothing else touches the speck. Otherwise the small pocket inside a
+    V-shaped fur spike merged into the outline (it shares two long sides with it), the
+    spike became a solid wedge and the traced outline lost its point.
 
     Union-find over the original faces (no geometry is modified until the end), so
     thousands of specks cost one union per surviving area."""
@@ -98,6 +104,8 @@ def _despeckle(faces, min_area_px: float):
     n = len(faces)
     parent = list(range(n))
     area = [g.area for g in geoms]
+    is_line = [line_width_px > 0 and 2 * g.area / max(g.length, 1e-9) < line_width_px and g.area >= min_area_px
+               for g in geoms]
     removed_specks = 0
 
     def find(i):
@@ -115,6 +123,7 @@ def _despeckle(faces, min_area_px: float):
         g = geoms[i]
         gb = g.boundary
         shared = {}
+        line_roots = set()
         for j in tree.query(g, predicate="touches"):
             j = int(j)
             if j == i:
@@ -125,13 +134,16 @@ def _despeckle(faces, min_area_px: float):
             length = gb.intersection(geoms[j].boundary).length
             if length > 0:
                 shared[root] = shared.get(root, 0.0) + length
+                if is_line[j] and labels[j] != labels[i]:
+                    line_roots.add(root)
         if labels[i] != BG:
             removed_specks += 1
         if not shared:
             parent[i] = i
             labels[i] = BG  # isolated speck: drop it
             continue
-        best = max(shared, key=shared.get)
+        pool = {k: v for k, v in shared.items() if k not in line_roots} or shared
+        best = max(pool, key=pool.get)
         parent[i] = best
         area[best] += area[i]
     members = {}
@@ -194,7 +206,7 @@ def build_design(req: dict) -> Design:
     faces = polygonize_labels(work)
     eff_area = min_area
     for _ in range(5):
-        groups, removed = _despeckle(faces, eff_area / (sx * sy))
+        groups, removed = _despeckle(faces, eff_area / (sx * sy), LINE_WIDTH_MM / sx)
         if sum(len(v) for v in groups.values()) <= MAX_AREAS:
             break
         eff_area *= 2

@@ -18,10 +18,10 @@ MAX_COLORS = 6
 MAX_TRIMS = 40
 DENSITY_CELL_MM = 4.0
 THREAD_MM = 0.4           # visual width of a 40 wt thread
-LAYER_LIMIT = 5.0         # peak thread coverage, in layers, of a 4x4 mm cell. Fill + underlay ~ 1.3,
+LAYER_LIMIT = 8.0         # peak layers in a 4x4 mm cell. 14 commercial 4x4 designs peak at 2.6-7.4
                           # satin over fill ~ 2.5; Ink/Stitch's own script font peaks at ~4.6.
-STACK_LAYERS = 2.6        # a cell above this is "stacked" (two full layers or more)
-STACK_FRACTION = 0.5      # warn when this share of the stitched area is stacked...
+STACK_LAYERS = 3.2        # a cell above this is "stacked" (a 0.22 mm fill + underlay is ~2.4)
+STACK_FRACTION = 0.3      # warn when this share is stacked (commercial designs: 0-22%)...
 STACK_AREA_MM2 = 150      # ...and it is at least this big
 MAX_STITCHES_100 = 60000  # hard sanity limit for a 100x100 mm hoop
 

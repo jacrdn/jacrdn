@@ -20,6 +20,7 @@ REPO = os.path.dirname(ENGINE)
 sys.path.insert(0, ENGINE)
 
 from embroidery_engine import digitize_vector  # noqa: E402
+from embroidery_engine.presets import PRESETS  # noqa: E402
 from embroidery_engine.output import pes_bytes, preview_png  # noqa: E402
 
 OUT = os.path.join(REPO, "docs", "embroidery", "phase0")
@@ -100,7 +101,7 @@ SE700 refuses version 6.
 
 ## What this tests
 
-- **Fill**: the heart is tatami fill (0.40 mm rows, 3.5 mm stitches) on a crossing underlay.
+- **Fill**: the heart is tatami fill ({PRESETS['standard'].fill_spacing_mm:.2f} mm rows, {PRESETS['standard'].fill_stitch_mm:.1f} mm stitches) on a crossing underlay.
 - **Satin border**: the ring is a 3 mm satin column with contour + zigzag underlay.
 - **Running stitch**: the wave is a single 2.5 mm running stitch.
 - **Lettering**: "Mom" in a satin script font, 15 mm tall.

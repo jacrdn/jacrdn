@@ -7,7 +7,7 @@ SE700 refuses version 6.
 | | |
 |---|---|
 | Size | 80.4 x 80.4 mm (fits the 4x4" / 100 x 100 mm hoop) |
-| Stitches | 3591 |
+| Stitches | 3842 |
 | Colors | 3 (2 color changes) |
 | Trims | 1 |
 | Estimated time | about 7 minutes |
@@ -21,12 +21,12 @@ SE700 refuses version 6.
 | # | Thread | Hex | Stitches |
 |---|---|---|---|
 | 1 | Brother Embroidery thread #405 Blue | `#0a55a3` | 1630 |
-| 2 | Brother Embroidery thread #800 Red | `#ed171f` | 772 |
-| 3 | Brother Embroidery thread #900 Black | `#000000` | 1189 |
+| 2 | Brother Embroidery thread #800 Red | `#ed171f` | 1020 |
+| 3 | Brother Embroidery thread #900 Black | `#000000` | 1192 |
 
 ## What this tests
 
-- **Fill**: the heart is tatami fill (0.40 mm rows, 3.5 mm stitches) on a crossing underlay.
+- **Fill**: the heart is tatami fill (0.22 mm rows, 4.0 mm stitches) on a crossing underlay.
 - **Satin border**: the ring is a 3 mm satin column with contour + zigzag underlay.
 - **Running stitch**: the wave is a single 2.5 mm running stitch.
 - **Lettering**: "Mom" in a satin script font, 15 mm tall.

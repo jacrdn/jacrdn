@@ -28,21 +28,24 @@ class Preset:
     overlap_mm: float               # lower layers extend this far under upper ones
     min_satin_mm: float = 1.0       # narrower than this -> running/triple
     max_satin_mm: float = 8.0       # wider than this -> fill
-    min_stitch_mm: float = 0.3      # shorter stitches are dropped (collapsed)
+    min_stitch_mm: float = 0.45     # shorter stitches are dropped (collapsed); 0.3 left 2-7% under 0.5 mm vs ~0.5% in commercial files
     collapse_mm: float = 3.0        # same-color moves shorter than this become travel stitches
     trim_mm: float = 6.0            # same-color moves longer than this get a trim
+    travel_under: bool = True       # sew same-color moves as running stitch when later stitching hides them
 
 
 PRESETS = {
-    "standard": Preset("standard", fill_spacing_mm=0.40, fill_stitch_mm=3.5, fill_pull_comp_mm=0.2,
+    # Fill rows: 0.22 mm (Brother PE-Design's default 4.5 lines/mm). 14 commercial 4x4 designs
+    # measured 0.20-0.21 mm between rows and ~4 mm fill stitches (see ALGORITHM.md, "Benchmark").
+    "standard": Preset("standard", fill_spacing_mm=0.22, fill_stitch_mm=4.0, fill_pull_comp_mm=0.2,
                        fill_underlay_spacing_mm=2.0, fill_underlay_inset_mm=0.5,
                        satin_spacing_mm=0.40, satin_pull_comp_mm=0.2, satin_zigzag_underlay=True,
-                       satin_split_mm=7.0, running_len_mm=2.5, overlap_mm=0.4),
-    "light": Preset("light", fill_spacing_mm=0.45, fill_stitch_mm=3.5, fill_pull_comp_mm=0.3,
+                       satin_split_mm=6.5, running_len_mm=2.5, overlap_mm=0.4),
+    "light": Preset("light", fill_spacing_mm=0.25, fill_stitch_mm=4.0, fill_pull_comp_mm=0.3,
                     fill_underlay_spacing_mm=2.2, fill_underlay_inset_mm=0.5,
                     satin_spacing_mm=0.45, satin_pull_comp_mm=0.3, satin_zigzag_underlay=True,
-                    satin_split_mm=7.0, running_len_mm=2.5, overlap_mm=0.5),
-    "dense": Preset("dense", fill_spacing_mm=0.35, fill_stitch_mm=3.0, fill_pull_comp_mm=0.25,
+                    satin_split_mm=6.5, running_len_mm=2.5, overlap_mm=0.5),
+    "dense": Preset("dense", fill_spacing_mm=0.20, fill_stitch_mm=3.5, fill_pull_comp_mm=0.25,
                     fill_underlay_spacing_mm=1.5, fill_underlay_inset_mm=0.4,
                     satin_spacing_mm=0.35, satin_pull_comp_mm=0.25, satin_zigzag_underlay=True,
                     satin_split_mm=6.0, running_len_mm=2.0, overlap_mm=0.5),

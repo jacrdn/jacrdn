@@ -153,35 +153,51 @@ glyphs are hand-digitized satins.
 
 - Converting the stitch plan:
   - same-color moves up to 3 mm (`collapse_mm`) are sewn as travel stitches
-  - moves of 6 mm or more (`trim_mm`, overridable) get a TRIM
-  - moves in between are jumps
   - duplicate points under 0.05 mm are dropped
+  - **travel under** (`travel.py`): every other same-color move is checked for a hidden
+    route. Walking the plan backwards on a 0.4 mm grid, we track how much thread is sewn
+    after each point. A Dijkstra search looks for a path through cells that later stitching
+    covers densely (and whose covering thread is at most 30 L* lighter than the travel
+    thread), or that this color already covered (cost x4). If the path is at most
+    2 x the straight distance + 6 mm, the move becomes a 2 mm running stitch. This mostly
+    routes travel along borders that a later outline covers, the way digitizers do it.
+  - every remaining move becomes exactly one TRIM + JUMP (`plan.normalize_moves`); the
+    first move of a color is a plain jump.
+- PES encoding: pystitch's PEC encoder writes every jump as a trim-jump (`0x20`) and
+  ignores TRIM, so back-to-back jumps became two cuts and plain jumps were cut anyway.
+  `output._pec_encode` replaces it: a jump is a trim-jump only after a TRIM, otherwise a
+  plain jump (`0x10`), as in commercial files. Since every in-color move is normalized to
+  TRIM + JUMP, the report's `trims` equals the cuts in the file (tested).
 - QA (`qa.py`):
   - counts stitches, colors, color changes, trims and jumps
   - stitch lengths are flagged below 0.3 mm (`SHORT_STITCHES`) and above 7 mm
-    (`LONG_STITCHES`)
+    (`LONG_STITCHES`). Satins always cap top and zigzag-underlay stitches at
+    `satin_split_mm`, so wide satins no longer produce 7-9 mm stitches
   - time = stitches / 650 spm + 30 s per color change + 4 s per trim
   - `OUT_OF_HOOP` is an error (beyond ±50 mm, tolerance 0.05): `ok: false` and no files
   - `TOO_MANY_COLORS` above 6, `TOO_MANY_TRIMS` above 40
 - Density (`TOO_DENSE`): stitches per mm² is a poor measure, because short satin
   stitches inflate it. Instead we sum thread length x 0.4 mm (a 40 wt thread) per 4 x 4 mm
-  cell, which gives "layers of thread". A tatami fill with underlay is about 1.3 layers,
-  and Ink/Stitch's own fonts peak at 2.0-4.6 in 4 mm cells. We warn when the peak goes
-  over 5.0, or when more than max(150 mm², 50% of the stitched area) is above 2.6 layers
-  (stacked fills).
+  cell, which gives "layers of thread". A 0.22 mm tatami with underlay is about 2.4
+  layers. Calibrated on the 14 commercial designs (see Benchmark), which peak at 2.6-7.4
+  and have 0-22% of their area above 3.2 layers: we warn when the peak goes over 8.0, or
+  when more than max(150 mm², 30% of the stitched area) is above 3.2 layers. (The old
+  limits, 5.0 and 50% above 2.6, flagged 10 of the 14 commercial designs.)
 
 ## Presets
 
 | | standard (woven) | light (knit) | dense (towel) |
 |---|---|---|---|
-| Fill row spacing / max stitch | 0.40 / 3.5 mm | 0.45 / 3.5 | 0.35 / 3.0 |
+| Fill row spacing / max stitch | 0.22 / 4.0 mm | 0.25 / 4.0 | 0.20 / 3.5 |
 | Fill pull comp (expand) | 0.2 | 0.3 | 0.25 |
 | Fill underlay spacing / inset | 2.0 / 0.5 | 2.2 / 0.5 | 1.5 / 0.4, two angles |
 | Satin spacing / pull comp | 0.40 / 0.2 | 0.45 / 0.3 | 0.35 / 0.25 |
 | Satin underlay | center walk (< 2 mm wide), contour (≥ 2 mm), + zigzag (≥ 3 mm) | same | same |
-| Split satin above | 7 mm | 7 | 6 |
+| Split satin (and underlay) stitches above | 6.5 mm | 6.5 | 6 |
 | Running length | 2.5 mm | 2.5 | 2.0 |
 | Overlap between areas | 0.4 mm | 0.5 | 0.5 |
+| Minimum stitch (shorter are merged) | 0.45 mm | 0.45 | 0.45 |
+| Travel under later stitching | on | on | on |
 
 `options.density` low/high multiplies the spacings by 1.15 or 0.9.
 
@@ -189,10 +205,52 @@ glyphs are hand-digitized satins.
 
 | Image | Stitches | Colors | Trims | Time | Peak layers |
 |---|---|---|---|---|---|
-| Clip-art cat, 4 colors, 58 x 70 mm | ~4.3k | 4 | 8 | 10 min | 4.4 |
-| Name "Anna" as an image, 76 x 25 mm | ~1.9k | 1 | 1 | 3 min | 4.35 |
-| Logo with thin outlines, 3 colors, 62 x 62 mm | ~3.0k | 3 | 0 | 6 min | 3.5 |
-| Noisy cat (1500 specks, ragged edges, pinholes) | ~4.3k | 4 | 8 | 10 min | 4.5 |
+| Clip-art cat, 4 colors, 58 x 70 mm | ~5.1k | 4 | 6 | 10 min | 4.7 |
+| Name "Anna" as an image, 76 x 25 mm | ~1.8k | 1 | 1 | 3 min | 4.35 |
+| Logo with thin outlines, 3 colors, 62 x 62 mm | ~3.2k | 3 | 0 | 6 min | 3.5 |
+| Noisy cat (1500 specks, ragged edges, pinholes) | ~5.1k | 4 | 6 | 10 min | 4.7 |
+
+## Benchmark against commercial designs (2026-12-24)
+
+We haven't stitched on the machine yet, so we compared against designs that are known to
+sew well: 14 free designs from Bunnycup Embroidery (a long-running commercial digitizer),
+using the 4x4 version where there was one. For each one:
+1. measure the professional PES
+2. redraw it as flat clip art (each sewn segment drawn 0.45 mm wide in its thread color)
+3. run that image through our engine at the same width with the same colors
+4. measure our PES the same way
+
+Same artwork, size and colors, so only the digitizing differs. The scripts aren't in the
+repo (the designs are licensed for personal use); the method is easy to repeat. Median
+ratio ours / professional:
+
+| Measure | Before | After | Notes |
+|---|---|---|---|
+| Fill row spacing | 1.90 (0.40 vs 0.20 mm) | **1.00** | the biggest gap: our fills were half as dense |
+| Fill stitch length | 0.87 | 0.98 | ~4 mm |
+| Thread per mm² covered | 0.91 | 1.00 | |
+| Layers p50 / p90 / 4 mm peak | 0.98 / 1.00 / 1.03 | 1.07 / 1.03 / 1.04 | |
+| Trims (cuts in the file) | **10.4** (678 vs 67 total) | 3.25 (252 total) | encoder fix + travel under |
+| Stitches under 0.5 mm | 5.9 | 2.4 | min stitch 0.3 -> 0.45 mm |
+| Stitches over 7 mm | 33 | **0** | satin + underlay split |
+| Satin share of stitches | 25 | 24 | still open, see below |
+| Stitch count / est. time | 1.17 / 1.35 | 1.25 / 1.24 | |
+
+Satin peak-to-peak spacing already matched (0.41 vs 0.40-0.50 mm); it is unchanged.
+
+Still open, in order of value:
+1. **Too much satin.** The professionals fill almost everything and use satin only for
+   narrow borders (satin is 0-8% of their stitches in fill designs; ours 26-64%). Elongated
+   areas 1-8 mm wide (ears, leaves, stripes) become satin here, sometimes fanning. It is
+   why we sew ~25% more stitches; JungleFlora is the outlier (13.0k vs 5.8k).
+2. **Thin outlines.** A 0.4 mm running-stitch outline drawn as an image becomes a
+   ~1-1.5 mm zigzag satin where lines touch or jag (fur). Professionals use running or
+   bean stitch.
+3. **Remaining trims** (3x) are mostly between separate pieces of the top outline color,
+   which nothing later covers. Ordering pieces so each starts near the last one, and
+   routing outlines as one network with retracing (Ink/Stitch's auto-route), would cut them.
+4. **Short stitches** (2.4x) are mostly satin stitches on tight inside curves.
+5. One extra color block: a thread is sometimes split in two by a layering constraint.
 
 ## Known weaknesses
 
@@ -207,7 +265,7 @@ glyphs are hand-digitized satins.
    a satin, or the reverse. The density metric is calibrated against Ink/Stitch's fonts,
    not against fabric tests.
 3. **Not yet verified on the machine.** We haven't checked how the SE700 or Artspira
-   handle trims (the PES encoder adds its own trim/jump flags), whether push/pull
+   handle trims (we now write commercial-style flags: trim-jump only for cuts), whether push/pull
    compensation of 0.2-0.3 mm is enough on knits, or the underlay choices for towels.
    The phase-0 sampler exists for exactly this.
 

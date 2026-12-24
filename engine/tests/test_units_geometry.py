@@ -91,7 +91,7 @@ def test_thinning_cross_graph():
 
 def test_presets():
     std = get_preset({})
-    assert std.name == "standard" and std.fill_spacing_mm == pytest.approx(0.40)
+    assert std.name == "standard" and std.fill_spacing_mm == pytest.approx(0.22)
     assert get_preset({"preset": "dense"}).fill_spacing_mm < std.fill_spacing_mm
     assert get_preset({"preset": "light"}).fill_spacing_mm > std.fill_spacing_mm
     assert get_preset({"preset": "nonsense"}).name == "standard"

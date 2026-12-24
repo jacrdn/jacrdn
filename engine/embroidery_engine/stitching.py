@@ -13,7 +13,7 @@ from . import _inkstitch as ink
 from .design import FILL, NODES, RUNNING, SATIN, TRIPLE, Design, StitchObject
 from .errors import DigitizeError
 from .geometry import HOOP_HALF, polygons_of
-from .plan import JUMP, STITCH, TRIM, ColorRun, StitchPlan
+from .plan import JUMP, STITCH, TRIM, ColorRun, StitchPlan, normalize_moves
 
 PX = ink.PIXELS_PER_MM
 INKSTITCH_NS = "http://inkstitch.org/namespace"
@@ -74,7 +74,6 @@ def _fill_params(obj: StitchObject, preset) -> dict:
 def _satin_params(obj: StitchObject, preset) -> dict:
     a, b = obj.rails
     w = float(np.median(np.hypot(*(np.asarray(a) - np.asarray(b)).T)))
-    wmax = float(np.max(np.hypot(*(np.asarray(a) - np.asarray(b)).T)))
     p = {
         "satin_column": True,
         "zigzag_spacing_mm": preset.satin_spacing_mm,
@@ -84,8 +83,10 @@ def _satin_params(obj: StitchObject, preset) -> dict:
         "zigzag_underlay": preset.satin_zigzag_underlay and w >= 3.0,
         "contour_underlay_inset_mm": 0.4 if w >= 3 else 0.25,
     }
-    if wmax > preset.satin_split_mm:
-        p["max_stitch_length_mm"] = preset.satin_split_mm
+    # Always cap: Ink/Stitch only splits stitches longer than this, and pull compensation
+    # plus slanted rungs pushed some "6.5 mm" satins to 7-9 mm stitches (benchmark, ALGORITHM.md).
+    p["max_stitch_length_mm"] = preset.satin_split_mm
+    p["zigzag_underlay_max_stitch_length_mm"] = preset.satin_split_mm  # wide underlay zigzags were 7-8 mm
     p.update(obj.params)
     return p
 
@@ -167,7 +168,11 @@ def run_inkstitch(design: Design) -> StitchPlan:
         raise DigitizeError("nothing stitchable in this design")
     plan = ink.stitch_groups_to_stitch_plan(groups, collapse_len=design.preset.collapse_mm,
                                             min_stitch_len=design.preset.min_stitch_mm)
-    return _convert(plan, design)
+    ours = _convert(plan, design)
+    if design.preset.travel_under:
+        from .travel import hide_travel
+        ours, _ = hide_travel(ours)
+    return normalize_moves(ours)
 
 
 def _anchor_of(el):

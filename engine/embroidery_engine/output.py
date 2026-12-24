@@ -25,14 +25,27 @@ def to_pattern(plan: StitchPlan) -> "pystitch.EmbPattern":
         pattern.add_thread(th)
         if i > 0:
             pattern.add_stitch_absolute(pystitch.COLOR_CHANGE, last[0] * 10, last[1] * 10)
+        # pystitch's PEC encoder writes every JUMP (after the first) as a trim-jump and
+        # ignores TRIM, so back-to-back jumps became two cuts on the machine. Emit each
+        # move between stitches as exactly one TRIM + JUMP to where the next stitch starts.
+        pending = None  # target of a pending move
+        sewn_in_run = False
         for x, y, c in zip(run.xs, run.ys, run.cmds):
             if c == STITCH:
+                if pending is not None:
+                    if pending != last:
+                        if sewn_in_run:
+                            pattern.add_stitch_absolute(pystitch.TRIM, last[0] * 10, last[1] * 10)
+                        pattern.add_stitch_absolute(pystitch.JUMP, pending[0] * 10, pending[1] * 10)
+                    last = pending
+                    pending = None
                 pattern.add_stitch_absolute(pystitch.STITCH, x * 10, y * 10)
+                last = (x, y)
+                sewn_in_run = True
             elif c == JUMP:
-                pattern.add_stitch_absolute(pystitch.JUMP, x * 10, y * 10)
-            elif c == TRIM:
-                pattern.add_stitch_absolute(pystitch.TRIM, x * 10, y * 10)
-            last = (x, y)
+                pending = (x, y)
+        if pending is not None:
+            last = pending
     pattern.add_stitch_absolute(pystitch.END, last[0] * 10, last[1] * 10)
     return pattern
 
@@ -40,7 +53,59 @@ def to_pattern(plan: StitchPlan) -> "pystitch.EmbPattern":
 _WRITE_SETTINGS = {"full_jump": True, "trims": True}
 
 
+def _pec_encode(pattern, f):
+    """pystitch's PecWriter.pec_encode, except a JUMP is written as a trim-jump (0x20)
+    only when a TRIM precedes it. Otherwise it is a plain jump (0x10), as in commercial
+    files, e.g. the move to the start of each new color."""
+    from pystitch import PecWriter as W
+    from pystitch.EmbConstant import COLOR_CHANGE as CC, COMMAND_MASK, END as E, JUMP as J, STITCH as S, TRIM as T
+    color_two = True
+    jumping = True
+    trim_pending = False
+    xx = yy = 0
+    for x, y, cmd in pattern.stitches:
+        data = cmd & COMMAND_MASK
+        dx = int(round(x - xx))
+        dy = int(round(y - yy))
+        xx += dx
+        yy += dy
+        if data == S:
+            if jumping:
+                if dx != 0 and dy != 0:
+                    W.write_stitch(f, 0, 0)
+                jumping = False
+            W.write_stitch(f, dx, dy)
+            trim_pending = False
+        elif data == J:
+            jumping = True
+            if trim_pending:
+                W.write_trimjump(f, dx, dy)
+            else:
+                W.write_jump(f, dx, dy)
+            trim_pending = False
+        elif data == T:
+            trim_pending = True
+        elif data == CC:
+            if jumping:
+                W.write_stitch(f, 0, 0)
+                jumping = False
+            f.write(b"\xfe\xb0")
+            f.write(b"\x02" if color_two else b"\x01")
+            color_two = not color_two
+            trim_pending = False
+        elif data == E:
+            f.write(b"\xff")
+            break
+
+
+def _patch_pec_encoder():
+    from pystitch import PecWriter
+    if PecWriter.pec_encode is not _pec_encode:
+        PecWriter.pec_encode = _pec_encode
+
+
 def pes_bytes(plan: StitchPlan, version: int = 6) -> bytes:
+    _patch_pec_encoder()
     buf = io.BytesIO()
     settings = dict(_WRITE_SETTINGS, version=version)
     pystitch.write_pes(to_pattern(plan), buf, settings)

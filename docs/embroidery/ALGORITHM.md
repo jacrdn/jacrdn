@@ -52,17 +52,20 @@ The input is a palette PNG: each opaque pixel is one palette color.
 6. **Place.** Scale to `width_mm` / `height_mm`, then mirror, rotate and move to
    `center_mm`.
 7. **Classify each area** (`regions.py`). The width is 2 x the radius of the maximum
-   inscribed circle.
+   inscribed circle; the mean width is 2 x area / perimeter (a long strip of width w gives
+   ~w, jagged edges lower it, so one fat junction or jag doesn't make a line "wide").
 
    | Width | Shape | Result |
    |---|---|---|
    | < 0.35 mm | | dropped, with a `TOO_SMALL_DETAIL` warning |
-   | 0.35-1 mm | | running stitch along the centerline (triple if ≥ 0.6 mm), with one aggregated `TOO_SMALL_DETAIL` warning |
+   | 0.35-1 mm | | outline: running line along the skeleton (bean if ≥ 0.6 mm), with one aggregated `TOO_SMALL_DETAIL` warning |
+   | 1-2.5 mm | mean width < 1.1 mm, length ≥ 8 x mean width | outline (bean): fur edges, clip-art outlines that thicken at jags/junctions |
+   | ≤ 8 mm | mean width < 1.1 mm, thick blobs ≤ 35% of the area | line with blobs (a spiral ending in a dot, antennae): parts ≥ 2.5 mm wide are classified on their own (usually a small fill), the rest is an outline that starts at the blob and runs 0.5 mm under it |
    | 1-3 mm | elongation (area / width²) ≥ 1.8, or width < 2.5 mm | satin along the centerline |
    | 1-3 mm | otherwise (compact dots) | fill |
    | 3-8 mm | a stroke network: parts wider than 3 mm are < 35% of the area, or mean width (2 x area / perimeter) < 2 mm (snowflake, vine, swirl) | satin along the centerline |
    | 3-6.5 mm | an even column: elongation ≥ 4 and mean / max width ≥ 0.6 (letter strokes, bands, stripes) | satin |
-   | > 3 mm | everything else (ears, tails, leaves, hearts, bodies) | fill, with satin "limbs" |
+   | > 3 mm | everything else (ears, tails, leaves, hearts, bodies) | fill, with satin "limbs" (≤ 3 mm wide; thinner than 1 mm: an outline) |
 
    Before the 2026-12-24 benchmark, any elongated area up to 8 mm wide was satin, and
    limbs could be 8 mm wide. Commercial designs fill those (bear ears, monkey tails, inner
@@ -96,6 +99,23 @@ The input is a palette PNG: each opaque pixel is one palette color.
     side. Roughly round areas (aspect < 1.2) get 45°. Touching fills of different threads
     whose angles are within 25° get +45°, so neighbors don't sew rows in the same
     direction (this reads better and is less prone to puckering).
+
+### Outlines as one continuous line (`lines.py`)
+
+Commercial designs sew thin outlines as a single running stitch (fur) or a bean stitch
+(clip-art outlines), routed so a whole connected outline sews without a jump.
+1. Rasterize at clip(6 / r_max, 12, 25) px/mm (finer than satins: jags taper to a point),
+   thin, build the skeleton graph. Prune side branches only if shorter than
+   r + 0.25 mm (satins use 1.6 r + 0.3): short branches here are usually real fur jags.
+   Free ends are extended along their direction to the shape's edge.
+2. Route each connected network: pair the odd-degree nodes by shortest retrace
+   (networkx min-weight matching, greedy above 80 nodes), leaving the two farthest apart
+   (or the one nearest a `start_near` point) as the open ends, then walk an Euler path.
+3. Needle points keep the line's corners (simplify 0.15 mm), with straight runs split into
+   equal stitches of at most 2 mm. Bean is built here, not with Ink/Stitch's
+   `bean_stitch_repeats`: new segments go forward-back-forward, retraced segments are sewn
+   once (a retraced fur jag gets 2 passes, not 6). Emitted as one RUNNING object with
+   `bean_stitch_repeats: 0`; Ink/Stitch keeps the points as given.
 
 ### Satin from a raster skeleton (`raster.py`, `centerline.py`)
 
@@ -260,9 +280,13 @@ Still open, in order of value:
    Side effect: more fill means more tatami row turns, and some are 0.3-0.5 mm. Short
    stitches went from 1,746 to 1,877 over the set (median ratio 2.36 -> 2.8); the fix
    belongs in fill row-end handling, not classification.
-2. **Thin outlines.** A 0.4 mm running-stitch outline drawn as an image becomes a
-   ~1-1.5 mm zigzag satin where lines touch or jag (fur). Professionals use running or
-   bean stitch.
+2. ~~**Thin outlines.**~~ Fixed (outline branch + `lines.py`): thin outlines that thicken
+   at jags/junctions, and lines ending in dots, now sew as one routed running/bean line.
+   Benchmark, median ours/pro: stitches 1.25 -> 0.97, est. time 1.24 -> 0.98, trims 3.25 ->
+   2.0, jumps 2.16 -> 1.5, satin share 23.8 -> 12.0; bear 13.9k -> 11.3k stitches (pro
+   11.3k), 38 -> 16 trims. Uniform lines 1.1-2.5 mm wide stay narrow satin (the
+   professionals use satin from ~1.5 mm). Short stitches: 2.36 -> 2.84 median ratio, but
+   only because SwirlyButterflies' pro value is tiny (0.3%; ours 1.3%).
 3. **Remaining trims** (3x) are mostly between separate pieces of the top outline color,
    which nothing later covers. Ordering pieces so each starts near the last one, and
    routing outlines as one network with retracing (Ink/Stitch's auto-route), would cut them.

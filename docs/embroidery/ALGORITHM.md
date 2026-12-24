@@ -54,18 +54,26 @@ The input is a palette PNG: each opaque pixel is one palette color.
 7. **Classify each area** (`regions.py`). The width is 2 x the radius of the maximum
    inscribed circle.
 
-   | Width | Elongation (area / width²) | Result |
+   | Width | Shape | Result |
    |---|---|---|
    | < 0.35 mm | | dropped, with a `TOO_SMALL_DETAIL` warning |
    | 0.35-1 mm | | running stitch along the centerline (triple if ≥ 0.6 mm), with one aggregated `TOO_SMALL_DETAIL` warning |
-   | 1-8 mm | ≥ 1.8, or width < 2.5 mm | satin along the centerline |
-   | 1-8 mm | otherwise (compact blobs such as eyes or a triangle) | fill (a satin on a blob converges into a fan) |
-   | > 8 mm | | fill, with satin "limbs" |
+   | 1-3 mm | elongation (area / width²) ≥ 1.8, or width < 2.5 mm | satin along the centerline |
+   | 1-3 mm | otherwise (compact dots) | fill |
+   | 3-8 mm | a stroke network: parts wider than 3 mm are < 35% of the area, or mean width (2 x area / perimeter) < 2 mm (snowflake, vine, swirl) | satin along the centerline |
+   | 3-6.5 mm | an even column: elongation ≥ 4 and mean / max width ≥ 0.6 (letter strokes, bands, stripes) | satin |
+   | > 3 mm | everything else (ears, tails, leaves, hearts, bodies) | fill, with satin "limbs" |
 
-   For areas wider than 8 mm, an opening by 4 mm finds thin protrusions (tails, legs,
-   ears). A protrusion becomes satin only if it is elongated, at least 3 mm², and at least
-   30% of its outline is the area's own outer edge. The last rule stops narrow bands
-   between holes (the cat's belly stripes) from turning into satins.
+   Before the 2026-12-24 benchmark, any elongated area up to 8 mm wide was satin, and
+   limbs could be 8 mm wide. Commercial designs fill those (bear ears, monkey tails, inner
+   ears), and our satins fanned on them.
+
+   Limbs: an opening by 1.5 mm (so parts up to 3 mm wide) finds thin protrusions (stems,
+   thin tails, whiskers). A protrusion is kept out of the fill only if it is elongated, at
+   least 3 mm², and at least 30% of its outline is the area's own outer edge. The last
+   rule stops narrow bands between holes (the cat's belly stripes) from turning into
+   satins. Limbs at least `min_satin_mm` wide become satin; thinner ones become a running
+   or triple line (they used to stay in the fill, which can't sew a 0.7 mm sliver).
 8. **Layering.** Depth is containment: an area that sits in a hole of another (eyes in
    a face) is one level deeper. Because the faces partition the plane, fills never stack.
    Where two areas touch, the earlier-sewn fill is grown by `overlap_mm` (0.4 standard,
@@ -239,10 +247,19 @@ ratio ours / professional:
 Satin peak-to-peak spacing already matched (0.41 vs 0.40-0.50 mm); it is unchanged.
 
 Still open, in order of value:
-1. **Too much satin.** The professionals fill almost everything and use satin only for
-   narrow borders (satin is 0-8% of their stitches in fill designs; ours 26-64%). Elongated
-   areas 1-8 mm wide (ears, leaves, stripes) become satin here, sometimes fanning. It is
-   why we sew ~25% more stitches; JungleFlora is the outlier (13.0k vs 5.8k).
+1. **Too much satin** (partly fixed 2026-12-24). The professionals fill almost everything
+   and use satin only for narrow borders and even strokes. Areas over 3 mm wide now fill
+   unless they are an even column up to 6.5 mm (letters, bands) or a stroke network (see
+   the classification table). Satin stitches at least 1.5 mm long, summed over the 14
+   designs: professional 6.6k, before 20.6k, now 12.1k. Stitches 109.8k -> 106.1k
+   (professional 83.2k), trims 252 -> 218, median time ratio 1.24 -> 1.16. What's left of
+   the satin excess is narrow (< 1.5 mm) satin, 31.9k stitches vs 0.8k: outlines, item 2.
+   JungleFlora (12.9k vs 5.8k) is mostly a benchmark artifact: its white highlight strokes
+   sit on top of the red fill in the real design, but in the flattened image they cut the
+   petals into a lace of thin strips, which we satin as a stroke network.
+   Side effect: more fill means more tatami row turns, and some are 0.3-0.5 mm. Short
+   stitches went from 1,746 to 1,877 over the set (median ratio 2.36 -> 2.8); the fix
+   belongs in fill row-end handling, not classification.
 2. **Thin outlines.** A 0.4 mm running-stitch outline drawn as an image becomes a
    ~1-1.5 mm zigzag satin where lines touch or jag (fur). Professionals use running or
    bean stitch.
@@ -259,8 +276,9 @@ Still open, in order of value:
    but it is not how a human digitizes: there are no mitered corners, no short-short
    satins on curves, and an occasional leftover fan where three strokes meet (the cat's
    tail joining the body).
-2. **The stitch-type thresholds are heuristics.** Elongation 1.8, the limb rules and the
-   8 mm satin limit were tuned on synthetic images. Real clip art with gradients or
+2. **The stitch-type thresholds are heuristics.** Elongation 1.8, the 3 / 6.5 mm satin
+   limits, the column and network tests and the limb rules were tuned on synthetic images
+   and the 14-design benchmark. Real clip art with gradients or
    outlines drawn as separate colors will hit cases where a fill would read better than
    a satin, or the reverse. The density metric is calibrated against Ink/Stitch's fonts,
    not against fabric tests.

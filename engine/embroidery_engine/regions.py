@@ -2,9 +2,16 @@
 
   width < min_satin (~1 mm)        -> running / triple stitch along the centerline
                                        (or dropped, with TOO_SMALL_DETAIL)
-  min_satin .. max_satin (~1-8 mm) -> satin along the centerline
-  wider                            -> tatami fill; narrow limbs sticking out of a
-                                       wide area (legs, tails, stems) become satin
+  min_satin .. 3 mm, elongated     -> satin along the centerline (borders, stems, stripes)
+  3 .. 6.5 mm, an even column      -> satin (letter strokes, bands: mean / max width >= 0.6,
+                                       elongation >= 4)
+  everything else                  -> tatami fill; narrow limbs (<= 3 mm wide) sticking out
+                                       of the area (stems, thin tails) become satin
+
+Commercial designs fill almost everything and keep satin for narrow borders: in 14
+benchmark designs satin was 0-8% of the stitches of fill designs, with median satin
+widths of 1.4-4.9 mm (ALGORITHM.md, "Benchmark"). Satin on 5-8 mm blobs (ears, tails)
+fanned and cost ~25% extra stitches.
 """
 from __future__ import annotations
 
@@ -17,6 +24,13 @@ from .geometry import clean, max_inscribed_radius, polygons_of, principal_angle
 from .threads import Thread
 
 MIN_LINE_WIDTH = 0.35     # narrower than this is dropped (thread is ~0.4 mm)
+SATIN_AUTO_MM = 3.0       # auto mode: elongated areas up to this wide are satin; also the limb width
+SATIN_COLUMN_MM = 6.5     # ...and even columns (letter strokes, bands) up to this wide
+COLUMN_UNIFORMITY = 0.6   # mean width (2 x area / perimeter) / max width, for a "column"
+COLUMN_ELONGATION = 4.0   # area / width^2, for a "column"
+NETWORK_THICK_SHARE = 0.35  # an area is a network of strokes with small knots (snowflake, vine,
+NETWORK_MEAN_MM = 2.0       # swirl) when parts wider than SATIN_AUTO_MM are under this share of it,
+                            # or its mean width (2 x area / perimeter) is under NETWORK_MEAN_MM: all satin
 
 
 def _anchor(geom):
@@ -94,6 +108,8 @@ def objects_for_area(poly, thread: Thread, design: Design, label="", depth=0, mo
         return objs, poly
 
     elongation = poly.area / max(width * width, 1e-9)
+    if mode == "auto" and width > SATIN_AUTO_MM:
+        return _fill_with_limbs(poly, thread, design, label, depth, angle, width, elongation)
     if mode == "satin" or (width <= preset.max_satin_mm and (elongation >= 1.8 or width < 2.5)):
         objs = satin_objects(poly, thread, design, label, depth)
         if objs:
@@ -102,21 +118,41 @@ def objects_for_area(poly, thread: Thread, design: Design, label="", depth=0, mo
             objs = line_objects(poly, thread, design, label, depth, width)
             return objs, poly
         return [fill_object(poly, thread, label, angle, depth)], poly
-    if width <= preset.max_satin_mm:
-        # compact shape (dot, triangle, eye): a small fill sews flatter than a satin
-        return [fill_object(poly, thread, label, angle, depth)], poly
+    # compact shape (dot, triangle, eye): a small fill sews flatter than a satin
+    return [fill_object(poly, thread, label, angle, depth)], poly
 
-    # wide area: fill the body, satin the narrow limbs sticking out of it
-    rad = preset.max_satin_mm / 2
+
+def is_column(poly, width: float, elongation: float) -> bool:
+    """Long and of even width (a stripe, a border band): satin reads well there."""
+    if width > SATIN_COLUMN_MM or elongation < COLUMN_ELONGATION:
+        return False
+    mean_width = 2 * poly.area / max(poly.length, 1e-9)
+    return mean_width / max(width, 1e-9) >= COLUMN_UNIFORMITY
+
+
+def _fill_with_limbs(poly, thread, design, label, depth, angle, width, elongation):
+    """Areas wider than SATIN_AUTO_MM: fill, except an even column up to SATIN_COLUMN_MM.
+    Thin limbs (<= SATIN_AUTO_MM) sticking out of the area become satin."""
+    preset = design.preset
+    if is_column(poly, width, elongation):
+        objs = satin_objects(poly, thread, design, label, depth)
+        if objs:
+            return objs, poly
+    rad = SATIN_AUTO_MM / 2
     thick = poly.buffer(-rad, join_style="round").buffer(rad, join_style="round")
+    mean_width = 2 * poly.area / max(poly.length, 1e-9)
+    if width <= preset.max_satin_mm and (thick.area < NETWORK_THICK_SHARE * poly.area or mean_width < NETWORK_MEAN_MM):
+        objs = satin_objects(poly, thread, design, label, depth)
+        if objs:
+            return objs, poly
     thin = clean(poly.difference(thick.buffer(0.15)), min_area=0.05)
     limbs = []
     outer = shapely.LineString(poly.exterior.coords)
     for part in polygons_of(thin):
-        if part.area < max(3.0, preset.min_satin_mm * 3):
+        if part.area < 3.0:
             continue
         pr = max_inscribed_radius(part)
-        if pr * 2 < preset.min_satin_mm:
+        if pr * 2 < MIN_LINE_WIDTH:
             continue
         if part.area / (2 * pr) ** 2 < 2.0:  # not elongated: a corner sliver, keep it in the fill
             continue
@@ -125,13 +161,17 @@ def objects_for_area(poly, thread: Thread, design: Design, label="", depth=0, mo
         on_outer = outer.intersection(part.boundary.buffer(0.15)).length
         if on_outer < 0.3 * part.boundary.length:
             continue
-        limbs.append(part)
+        limbs.append((part, 2 * pr))
     fill_geom = poly
     objs = []
     satins = []
-    for part in limbs:
+    for part, pw in limbs:
         reach = clean(part.buffer(preset.overlap_mm + 0.3).intersection(poly))
-        s = satin_objects(reach, thread, design, label, depth)
+        if pw < preset.min_satin_mm:
+            # a thin line attached to the area (vine, whisker): sewn like any thin line
+            s = line_objects(part, thread, design, label, depth, pw)
+        else:
+            s = satin_objects(reach, thread, design, label, depth)
         if s:
             satins.extend(s)
             fill_geom = fill_geom.difference(part)

@@ -10,11 +10,14 @@ from conftest import check_result
 from embroidery_engine import digitize_image
 
 # name: (min stitches, max stitches, max trims, colors, max layers peak)
+# Peak layers: 6.0 (was 5.0, the old QA limit). QA now warns at 8.0, calibrated on 14
+# commercial designs that peak at 2.6-7.4 (ALGORITHM.md, "Benchmark"). The cats' tails
+# are now filled with the body instead of a satin limb, and the noisy cat peaks at ~5.1.
 LIMITS = {
-    "cat": (3300, 5400, 12, 4, 5.0),
-    "name": (1500, 2300, 3, 1, 5.0),
-    "logo": (2300, 3900, 6, 3, 5.0),
-    "noisy": (3300, 5400, 13, 4, 5.0),
+    "cat": (3300, 5400, 12, 4, 6.0),
+    "name": (1500, 2300, 3, 1, 6.0),
+    "logo": (2300, 3900, 6, 3, 6.0),
+    "noisy": (3300, 5400, 13, 4, 6.0),
 }
 
 

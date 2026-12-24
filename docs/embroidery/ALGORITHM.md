@@ -224,7 +224,7 @@ glyphs are hand-digitized satins.
 | Split satin (and underlay) stitches above | 6.5 mm | 6.5 | 6 |
 | Running length | 2.5 mm | 2.5 | 2.0 |
 | Overlap between areas | 0.4 mm | 0.5 | 0.5 |
-| Minimum stitch (shorter are merged) | 0.45 mm | 0.45 | 0.45 |
+| Minimum stitch (shorter are merged) | 0.55 mm | 0.55 | 0.55 |
 | Travel under later stitching | on | on | on |
 
 `options.density` low/high multiplies the spacings by 1.15 or 0.9.
@@ -290,7 +290,11 @@ Still open, in order of value:
 3. **Remaining trims** (3x) are mostly between separate pieces of the top outline color,
    which nothing later covers. Ordering pieces so each starts near the last one, and
    routing outlines as one network with retracing (Ink/Stitch's auto-route), would cut them.
-4. **Short stitches** (2.4x) are mostly satin stitches on tight inside curves.
+4. ~~**Short stitches.**~~ Fixed: after the satin and outline changes, 6.3k of 6.7k raw
+   stitches under 0.5 mm came from tatami row ends (rows clipped at the shape edge), not
+   satin. Raising the global minimum stitch from 0.45 to 0.55 mm took the median ratio
+   from 3.0x to 1.05x the professionals; 0.65 mm gained nothing more. Lettering fonts are
+   unaffected (same stitch counts).
 5. One extra color block: a thread is sometimes split in two by a layering constraint.
 
 ## Known weaknesses

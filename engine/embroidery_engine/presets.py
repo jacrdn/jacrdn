@@ -28,7 +28,7 @@ class Preset:
     overlap_mm: float               # lower layers extend this far under upper ones
     min_satin_mm: float = 1.0       # narrower than this -> running/triple
     max_satin_mm: float = 8.0       # wider than this -> fill
-    min_stitch_mm: float = 0.45     # shorter stitches are dropped (collapsed); 0.3 left 2-7% under 0.5 mm vs ~0.5% in commercial files
+    min_stitch_mm: float = 0.55     # shorter stitches are merged. Tatami row ends made most short stitches: 0.3 left 2-7% under 0.5 mm, 0.45 left ~3x the commercial rate (~0.5%); 0.55 matches it
     collapse_mm: float = 3.0        # same-color moves shorter than this become travel stitches
     trim_mm: float = 6.0            # same-color moves longer than this get a trim
     travel_under: bool = True       # sew same-color moves as running stitch when later stitching hides them

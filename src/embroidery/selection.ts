@@ -64,6 +64,103 @@ export function roundCorners(points: Pt[], rounded: Iterable<number>, step = 1):
   return filletCorners(points, rounded, step).flat();
 }
 
+/** A stretch double-clicked in the polygon tool bows out by this share of its length. */
+export const EDGE_BEND_DEFAULT = 0.15;
+/** Edge key for the closing stretch (last corner back to the first). */
+export const CLOSING_EDGE = -1;
+
+/**
+ * Curved stretches: edge key -> bend, a signed fraction of the edge's length measured along the
+ * edge's left normal n = (dy, -dx) / length (image y points down). Edge i runs from corner i to
+ * corner i + 1; the closing edge is CLOSING_EDGE, so appending corners never renumbers it.
+ */
+export type Bends = ReadonlyMap<number, number>;
+
+export interface PolyEdge {
+  key: number; // edge key (index, or CLOSING_EDGE)
+  i: number; // start corner
+  j: number; // end corner
+  n: Pt; // left unit normal of the full edge
+  len: number; // full edge length
+  sag: number; // signed bow at the middle, image px (0 = straight)
+  mid: Pt; // middle of the stretch as drawn (the bend handle sits here when curved)
+  path: Pt[]; // the stretch from where it leaves corner i to where it reaches corner j
+}
+
+/**
+ * Corners and stretches of a polygon with rounded corners (see filletCorners) and curved stretches.
+ * A curved stretch is a parabola (quadratic Bezier) between the ends of its neighboring fillets,
+ * bowing `sag` px at the middle. `closed` adds the closing stretch (3+ corners).
+ */
+export function polygonParts(points: Pt[], rounded: Iterable<number>, bends: Bends, step = 1, closed = true) {
+  const n = points.length;
+  const arcs = filletCorners(points, n >= 3 ? rounded : [], step);
+  const edges: PolyEdge[] = [];
+  const last = closed && n >= 3 ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const j = (i + 1) % n;
+    const key = j === 0 ? CLOSING_EDGE : i;
+    const P = points[i], Q = points[j];
+    const len = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    const nrm: Pt = len > 1e-9 ? [(Q[1] - P[1]) / len, -(Q[0] - P[0]) / len] : [0, 0];
+    const S = arcs[i][arcs[i].length - 1], E = arcs[j][0];
+    const sag = (bends.get(key) ?? 0) * len;
+    const M: Pt = [(S[0] + E[0]) / 2, (S[1] + E[1]) / 2];
+    const path: Pt[] = [S];
+    if (sag !== 0) {
+      const C: Pt = [M[0] + 2 * sag * nrm[0], M[1] + 2 * sag * nrm[1]];
+      const chord = Math.hypot(E[0] - S[0], E[1] - S[1]);
+      const segs = Math.max(8, Math.min(1024, Math.ceil((chord + 2 * Math.abs(sag)) / Math.max(step, 1e-3))));
+      for (let k = 1; k < segs; k++) {
+        const u = k / segs, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+        path.push([a * S[0] + b * C[0] + c * E[0], a * S[1] + b * C[1] + c * E[1]]);
+      }
+    }
+    path.push(E);
+    edges.push({ key, i, j, n: nrm, len, sag, mid: [M[0] + sag * nrm[0], M[1] + sag * nrm[1]], path });
+  }
+  return { arcs, edges };
+}
+
+/** The outline as one point list: each corner (or its fillet) followed by the stretch after it. */
+export function polygonOutline(points: Pt[], rounded: Iterable<number>, bends: Bends, step = 1, closed = true): Pt[] {
+  const { arcs, edges } = polygonParts(points, rounded, bends, step, closed);
+  const out: Pt[] = [];
+  arcs.forEach((arc, i) => {
+    out.push(...arc);
+    const e = edges[i];
+    if (e) out.push(...e.path.slice(1, -1));
+  });
+  return out;
+}
+
+/** Twice the signed area (shoelace, image coordinates). Positive: the left normal points outward. */
+export function orientation(points: Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x0, y0] = points[i], [x1, y1] = points[(i + 1) % points.length];
+    a += x0 * y1 - x1 * y0;
+  }
+  return a;
+}
+
+/** The sign that makes a bend bow away from the shape (left of the drawing direction below 3 corners). */
+export function outwardSign(points: Pt[]): 1 | -1 {
+  return points.length >= 3 && orientation(points) < 0 ? -1 : 1;
+}
+
+/** Distance from p to a polyline. */
+export function distToPath(p: Pt, path: Pt[]): number {
+  let best = Infinity;
+  for (let k = 1; k < path.length; k++) {
+    const [ax, ay] = path[k - 1], [bx, by] = path[k];
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy));
+  }
+  return best;
+}
+
 /** Rasterize a shape (image coordinates) to a mask using the canvas fill rules. */
 export function rasterizeShape(shape: Shape, W: number, H: number): Mask {
   const c = makeCanvas(W, H);

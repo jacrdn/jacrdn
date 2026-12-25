@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { isMock } from "../api";
-import { countSelected, roundCorners, type Pt, type SelectMode } from "../selection";
+import { CLOSING_EDGE, countSelected, outwardSign, polygonOutline, type Pt, type SelectMode } from "../selection";
 import { STEPS, getStudio, type SizeState, type Step } from "../store";
 import EditorCanvas from "./EditorCanvas";
 import EditPanel from "./EditPanel";
@@ -38,6 +38,9 @@ function installAgentApi() {
     /**
      * Select a rect / ellipse ({x, y, width, height}) or a polygon ({points: [[x, y], ...]}), in image pixels.
      * Polygon `rounded`: indices of corners to round, like double-clicking them in the polygon tool.
+     * Polygon `curved`: [{edge, bend}] curves the stretch from corner `edge` to the next one (the
+     * last wraps to the first); `bend` is the bow at its middle as a signed share of its length,
+     * positive = outward. Double-clicking a stretch in the polygon tool uses 0.15.
      */
     async selectShape(o: {
       shape: "rect" | "ellipse" | "polygon";
@@ -47,12 +50,19 @@ function installAgentApi() {
       height?: number;
       points?: Pt[];
       rounded?: number[];
+      curved?: { edge: number; bend: number }[];
       mode?: SelectMode;
     }) {
       await ensureStep("edit");
       if (o.shape === "polygon") {
         if (!o.points || o.points.length < 3) throw new Error("polygon needs at least 3 points");
-        const pts = o.rounded?.length ? roundCorners(o.points, o.rounded, 0.5) : o.points;
+        const n = o.points.length, out = outwardSign(o.points);
+        const bends = new Map<number, number>();
+        for (const c of o.curved ?? []) {
+          const i = ((Math.trunc(c.edge) % n) + n) % n;
+          if (Number.isFinite(c.bend) && c.bend) bends.set(i === n - 1 ? CLOSING_EDGE : i, c.bend * out);
+        }
+        const pts = polygonOutline(o.points, o.rounded ?? [], bends, 0.5);
         s.applyShape({ kind: "poly", points: pts }, o.mode);
       } else {
         s.applyShape({ kind: o.shape, x: o.x ?? 0, y: o.y ?? 0, w: o.width ?? 0, h: o.height ?? 0 }, o.mode);

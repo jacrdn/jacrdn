@@ -72,7 +72,7 @@ test("double-click / double-tap rounds a polygon corner and toggles back", async
   // the last corner can be rounded too, and the hint explains it
   await fresh(page);
   for (const [x, y] of SQ) await press(page, x, y);
-  await expect(page.getByText(isTouch() ? "Double-tap a corner to round it." : "Double-click a corner to round it.", { exact: false })).toBeVisible();
+  await expect(page.getByText(isTouch() ? "Double-tap a line to curve it, or a corner to round it." : "Double-click a line to curve it, or a corner to round it.", { exact: false })).toBeVisible();
   await double(page, ...SQ[3]);
   await page.click('[data-agent="polygon-close"]');
   await expect.poll(() => sel(page)).toBeLessThan(sharp - 40);
@@ -121,4 +121,73 @@ test("Enter finishes the polygon on desktop", async ({ page, isMobile }) => {
   const n = await sel(page);
   expect(n).toBeGreaterThan(38_000);
   expect(n).toBeLessThan(41_500);
+});
+
+const corners = async (page: Page) =>
+  Number(await page.locator('[data-agent="editor-canvas"]').getAttribute("data-polygon-corners"));
+
+async function quickPress(page: Page, x: number, y: number) {
+  const p = await screenPoint(page, x, y);
+  if (isTouch()) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+}
+
+test("the first corner can be rounded, and a single tap there still closes", async ({ page }) => {
+  await open(page);
+  await upload(page);
+  const sharp = await square(page);
+
+  // (b) one tap on the first point closes the shape once the double-tap window has passed
+  await fresh(page);
+  for (const [x, y] of SQ) await press(page, x, y);
+  await quickPress(page, SQ[0][0], SQ[0][1]);
+  expect(await sel(page), "closed before the double-tap window ended").toBe(0);
+  await expect.poll(() => sel(page)).toBe(sharp);
+
+  // (a) a double-tap on the first point of a 4-corner shape rounds it and keeps drawing
+  await fresh(page);
+  for (const [x, y] of SQ) await press(page, x, y);
+  await double(page, ...SQ[0]);
+  expect(await sel(page), "double-tap on the first point closed the shape").toBe(0);
+  expect(await corners(page)).toBe(4);
+  await press(page, SQ[0][0], SQ[0][1]);
+  const one = await sel(page);
+  expect(one).toBeLessThan(sharp - 40);
+  expect(one).toBeGreaterThan(sharp - 400);
+});
+
+test("corners can be placed close together; double-tap on a middle corner adds none", async ({ page }) => {
+  await open(page);
+  await upload(page);
+  await fresh(page);
+  for (const [x, y] of SQ.slice(0, 3)) await press(page, x, y);
+  // (c) ~8 screen px from the last corner (inside the 14/16 px tap radius) still adds a corner
+  const st = await state(page);
+  const d = 8 / st.view.scale;
+  await press(page, SQ[2][0] - d, SQ[2][1]);
+  expect(await corners(page)).toBe(4);
+  // (d) a double-click / double-tap on a middle corner rounds it without adding points
+  await double(page, ...SQ[1]);
+  expect(await corners(page)).toBe(4);
+  expect(await sel(page)).toBe(0);
+});
+
+test("Enter or the close button right after a first-point tap closes exactly once", async ({ page, isMobile }) => {
+  await open(page);
+  await upload(page);
+  const sharp = await square(page);
+
+  await fresh(page);
+  for (const [x, y] of SQ) await press(page, x, y);
+  await quickPress(page, SQ[0][0], SQ[0][1]);
+  if (isMobile) {
+    // the close button ignores ghost clicks for 450 ms after a canvas tap; the deferred close still fires
+    await page.locator('[data-agent="polygon-close"]').click({ force: true, noWaitAfter: true }).catch(() => {});
+  } else await page.keyboard.press("Enter");
+  await expect.poll(() => sel(page)).toBe(sharp);
+  expect(await corners(page)).toBe(0);
+  await page.waitForTimeout(600); // a stray deferred close must not fire on the next shape
+  await press(page, 100, 100);
+  expect(await corners(page)).toBe(1);
+  expect(await sel(page)).toBe(sharp);
 });

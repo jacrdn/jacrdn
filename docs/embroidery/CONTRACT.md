@@ -146,10 +146,16 @@ longest side before sending.
   agent calls take the same choice as `mode: "new" | "add" | "subtract"`.
 - Polygon tool: one click/tap per corner. Double-click (double-tap) on a placed corner toggles it
   between sharp and rounded (a circular fillet tangent to both edges, radius 12% of the shorter
-  edge, at most 45% of either edge). Double-click never closes the shape; it closes on a click on
-  the first corner, the `polygon-close` button, or Enter. Escape cancels. `selectShape` takes the
-  same rounding as `rounded: [cornerIndex, ...]` for polygons.
+  edge, at most 45% of either edge). Double-click on a stretch between corners (within 12 px
+  mouse / 18 px touch, a corner hit wins) curves it outward into a parabola bowing 15% of its
+  length; a handle at its middle drags the bend to either side (under 2 px snaps straight);
+  double-click again straightens it. No modifier keys are involved. Double-click never closes the
+  shape; a click on the first corner closes it after the 400 ms double-click window (a second
+  click there rounds corner 0 instead), the `polygon-close` button and Enter close at once.
+  Escape cancels. `selectShape` takes `rounded: [cornerIndex, ...]` and
+  `curved: [{edge, bend}]` (edge i = corner i to i + 1, wrapping; bend = signed share of the edge
+  length, positive = outward) for polygons.
 - `window.embroidery` exposes: `loadImage(urlOrDataUrl)`, `crop(rect)`,
-  `selectColor({x,y,tolerance,contiguous,mode})`, `selectShape({shape,x,y,width,height,points,rounded,mode})`,
+  `selectColor({x,y,tolerance,contiguous,mode})`, `selectShape({shape,x,y,width,height,points,rounded,curved,mode})`,
   `deleteSelection()`, `setColors(n)`,
   `mergeColors([hex...])`, `setSize({width_mm})`, `convert()`, `downloadPES()`, `getState()`.

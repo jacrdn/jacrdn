@@ -271,6 +271,20 @@
   line-height: 1.3;
   z-index: 2;
 }
+/* Phones: along the bottom, full width, so the longer polygon hint fits in two lines and doesn't
+   cover the top of the picture (where shapes are often drawn and curved lines bow out). */
+@media (hover: none), (pointer: coarse) {
+  .stageHint {
+    top: auto;
+    bottom: 10px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    font-size: 12px;
+  }
+}
 
 /* Shown while Shift (add) or Option (subtract) is held over the canvas. */
 .modeBadge {

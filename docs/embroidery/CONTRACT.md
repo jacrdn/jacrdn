@@ -144,7 +144,12 @@ longest side before sending.
   rect, ellipse, lasso, polygon) adds to the selection, Option/Alt subtracts; both or neither use the
   panel's New / Add / Subtract mode. Polygon takes the modifier held at its first corner. The
   agent calls take the same choice as `mode: "new" | "add" | "subtract"`.
+- Polygon tool: one click/tap per corner. Double-click (double-tap) on a placed corner toggles it
+  between sharp and rounded (a circular fillet tangent to both edges, radius 12% of the shorter
+  edge, at most 45% of either edge). Double-click never closes the shape; it closes on a click on
+  the first corner, the `polygon-close` button, or Enter. Escape cancels. `selectShape` takes the
+  same rounding as `rounded: [cornerIndex, ...]` for polygons.
 - `window.embroidery` exposes: `loadImage(urlOrDataUrl)`, `crop(rect)`,
-  `selectColor({x,y,tolerance,contiguous,mode})`, `selectShape({shape,x,y,width,height,points,mode})`,
+  `selectColor({x,y,tolerance,contiguous,mode})`, `selectShape({shape,x,y,width,height,points,rounded,mode})`,
   `deleteSelection()`, `setColors(n)`,
   `mergeColors([hex...])`, `setSize({width_mm})`, `convert()`, `downloadPES()`, `getState()`.

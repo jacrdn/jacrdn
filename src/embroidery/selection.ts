@@ -11,6 +11,59 @@ export type Shape =
   | { kind: "ellipse"; x: number; y: number; w: number; h: number }
   | { kind: "poly"; points: Pt[] };
 
+/** Fillet radius, as a fraction of the shorter edge next to a rounded corner. */
+export const CORNER_RADIUS_FRACTION = 0.12;
+/** A fillet never eats more than this share of either neighboring edge, so two fillets never overlap. */
+const CORNER_MAX_EDGE_SHARE = 0.45;
+
+/**
+ * Photoshop-style rounded corners for a closed polygon. Each corner index in `rounded` is replaced
+ * by a circular arc tangent to both of its edges; the other corners stay sharp. Returns one list of
+ * points per corner (a single point when sharp), in order, so callers can draw an open preview.
+ * `step` is the largest gap between arc samples, in the points' own units (image pixels).
+ */
+export function filletCorners(points: Pt[], rounded: Iterable<number>, step = 1): Pt[][] {
+  const n = points.length;
+  const want = new Set(rounded);
+  return points.map((p, i) => {
+    if (n < 3 || !want.has(i)) return [p];
+    const a = points[(i + n - 1) % n], b = points[(i + 1) % n];
+    const ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1];
+    const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+    if (la < 1e-6 || lb < 1e-6) return [p];
+    const ux = ax / la, uy = ay / la, vx = bx / lb, vy = by / lb;
+    const theta = Math.acos(Math.max(-1, Math.min(1, ux * vx + uy * vy))); // corner angle
+    if (theta < 1e-3 || theta > Math.PI - 1e-3) return [p]; // spike or straight: nothing to round
+    const half = Math.tan(theta / 2);
+    // distance from the corner to where the arc meets each edge
+    let t = (CORNER_RADIUS_FRACTION * Math.min(la, lb)) / half;
+    t = Math.min(t, CORNER_MAX_EDGE_SHARE * la, CORNER_MAX_EDGE_SHARE * lb);
+    const r = t * half;
+    if (r < 0.25) return [p];
+    // the arc's centre sits on the corner's bisector
+    const bxn = ux + vx, byn = uy + vy, bl = Math.hypot(bxn, byn);
+    const d = t / Math.cos(theta / 2);
+    const cx = p[0] + (bxn / bl) * d, cy = p[1] + (byn / bl) * d;
+    const s0 = Math.atan2(p[1] + uy * t - cy, p[0] + ux * t - cx);
+    const s1 = Math.atan2(p[1] + vy * t - cy, p[0] + vx * t - cx);
+    let sweep = s1 - s0;
+    while (sweep > Math.PI) sweep -= 2 * Math.PI;
+    while (sweep < -Math.PI) sweep += 2 * Math.PI;
+    const segs = Math.max(4, Math.min(512, Math.ceil((Math.abs(sweep) * r) / Math.max(step, 1e-3))));
+    const arc: Pt[] = [];
+    for (let k = 0; k <= segs; k++) {
+      const ang = s0 + (sweep * k) / segs;
+      arc.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+    }
+    return arc;
+  });
+}
+
+/** The polygon outline with the `rounded` corners filleted (see filletCorners). */
+export function roundCorners(points: Pt[], rounded: Iterable<number>, step = 1): Pt[] {
+  return filletCorners(points, rounded, step).flat();
+}
+
 /** Rasterize a shape (image coordinates) to a mask using the canvas fill rules. */
 export function rasterizeShape(shape: Shape, W: number, H: number): Mask {
   const c = makeCanvas(W, H);

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { isMock } from "../api";
-import { countSelected, type Pt, type SelectMode } from "../selection";
+import { countSelected, roundCorners, type Pt, type SelectMode } from "../selection";
 import { STEPS, getStudio, type SizeState, type Step } from "../store";
 import EditorCanvas from "./EditorCanvas";
 import EditPanel from "./EditPanel";
@@ -35,7 +35,10 @@ function installAgentApi() {
       if (s.tool !== "color") s.setTool("color");
       return { selected_pixels: s.selectColorAt(o.x, o.y, { tolerance: o.tolerance, contiguous: o.contiguous, mode: o.mode }) };
     },
-    /** Select a rect / ellipse ({x, y, width, height}) or a polygon ({points: [[x, y], ...]}), in image pixels. */
+    /**
+     * Select a rect / ellipse ({x, y, width, height}) or a polygon ({points: [[x, y], ...]}), in image pixels.
+     * Polygon `rounded`: indices of corners to round, like double-clicking them in the polygon tool.
+     */
     async selectShape(o: {
       shape: "rect" | "ellipse" | "polygon";
       x?: number;
@@ -43,12 +46,14 @@ function installAgentApi() {
       width?: number;
       height?: number;
       points?: Pt[];
+      rounded?: number[];
       mode?: SelectMode;
     }) {
       await ensureStep("edit");
       if (o.shape === "polygon") {
         if (!o.points || o.points.length < 3) throw new Error("polygon needs at least 3 points");
-        s.applyShape({ kind: "poly", points: o.points }, o.mode);
+        const pts = o.rounded?.length ? roundCorners(o.points, o.rounded, 0.5) : o.points;
+        s.applyShape({ kind: "poly", points: pts }, o.mode);
       } else {
         s.applyShape({ kind: o.shape, x: o.x ?? 0, y: o.y ?? 0, w: o.width ?? 0, h: o.height ?? 0 }, o.mode);
       }

@@ -50,16 +50,21 @@ test("polygon stays open until it reconnects to its first point", async ({ page 
   await press(page, touch, RECT[0][0], RECT[0][1], 22, 18);
   expect((await state(page)).selection_pixels).toBe(0);
 
-  // 3) double-tap on the last corner finishes the shape
+  // 3) double-tap on the last corner rounds it; the shape stays open until the first point is tapped
   await freshPolygon(page);
-  for (const [x, y] of RECT.slice(0, 3)) await press(page, touch, x, y);
+  for (const [x, y] of RECT) await press(page, touch, x, y);
   const last = await screenPoint(page, RECT[3][0], RECT[3][1]);
   if (touch) {
     await page.touchscreen.tap(last.x, last.y);
     await page.waitForTimeout(120);
     await page.touchscreen.tap(last.x + 2, last.y + 1);
   } else await page.mouse.dblclick(last.x, last.y);
-  await expect.poll(async () => (await state(page)).selection_pixels).toBeGreaterThan(10_000);
+  await page.waitForTimeout(450);
+  expect((await state(page)).selection_pixels, "double-tap closed the shape").toBe(0);
+  await press(page, touch, RECT[0][0], RECT[0][1], 7, 5);
+  const rounded = (await state(page)).selection_pixels;
+  expect(rounded).toBeLessThan(full);
+  expect(rounded).toBeGreaterThan(full - 200);
 
   // 4) the Close shape button still works when tapped on purpose
   await freshPolygon(page);

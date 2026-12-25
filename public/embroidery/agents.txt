@@ -429,10 +429,14 @@ All methods are async (await them) unless noted.
   selectColor({x, y, tolerance, contiguous, mode})
                                                 select pixels like the color at (x, y)
                                                 -> {selected_pixels}
-  selectShape({shape, x, y, width, height, points, mode})
+  selectShape({shape, x, y, width, height, points, rounded, mode})
                                                 shape "rect" | "ellipse" (x, y, width, height)
                                                 or "polygon" (points: [[x, y], ...], 3 or more)
                                                 -> {selected_pixels}
+                                                rounded (polygon, optional): corner indices to
+                                                round, e.g. [0, 2]. Each becomes a smooth arc
+                                                (radius 12% of its shorter edge), like
+                                                double-clicking that corner in the polygon tool.
                                                 mode (both calls): "new" replaces the selection,
                                                 "add" adds to it, "subtract" removes from it.
                                                 Default: the mode chosen in the panel. People do
@@ -479,6 +483,12 @@ All methods are async (await them) unless noted.
 
 Option 2: clicking. Every control has a stable data-agent attribute. Select
 it with [data-agent="name"].
+
+Polygon tool (tool-polygon): click or tap editor-canvas once per corner.
+Double-clicking (double-tapping) a corner already placed rounds it; doing it
+again makes it sharp. Double-clicking does not finish the shape. Finish it by
+clicking the first corner, clicking polygon-close, or pressing Enter. Escape
+cancels it.
 
   Whole page:  embroidery-studio, step-edit, step-threads, step-size,
                step-export, prev-step, next-step, panel-<step>, toast

@@ -262,12 +262,13 @@
   color: #fff;
   font-size: 13px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 14px;
   pointer-events: none;
-  white-space: nowrap;
+  /* one line when it fits; wraps (centred) on narrow phones instead of being cut off */
+  width: max-content;
   max-width: calc(100% - 120px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
+  line-height: 1.3;
   z-index: 2;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 // Canvas 2D editor: zoom/pan (pinch, drag, wheel, trackpad), selections, color select, crop.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { modeFromKeys, renderMaskOverlay, type Mask, type Pt, type SelectMode } from "../selection";
+import { filletCorners, modeFromKeys, renderMaskOverlay, roundCorners, type Mask, type Pt, type SelectMode } from "../selection";
 import type { Box } from "../history";
 import { Icon } from "./icons";
 import styles from "./studio.module.css";
@@ -18,6 +18,7 @@ type Gesture =
   | { kind: "cropMove"; sx: number; sy: number; r0: Box };
 
 const MAX_SCALE = 40;
+const DOUBLE_MS = 400; // two taps on the same polygon corner within this time toggle its rounding
 
 export default function EditorCanvas() {
   const s = useStudio();
@@ -34,7 +35,13 @@ export default function EditorCanvas() {
   // less precise than a mouse, so touch gets a bigger target.
   const closeRadius = useRef(14);
   const lastCanvasUp = useRef(0); // time of the last pointerup on the canvas (ghost-click guard)
-  const lastPolyTap = useRef<{ t: number; x: number; y: number } | null>(null);
+  // Last polygon tap: when, where (screen px), which corner it hit, and whether it placed that corner.
+  // Two taps on the same existing corner within DOUBLE_MS toggle it between sharp and rounded.
+  const lastPolyTap = useRef<{ t: number; x: number; y: number; idx: number; added: boolean } | null>(null);
+  // Corners (indices into poly) that are rounded.
+  const polyRound = useRef<Set<number>>(new Set());
+  // Phones say "tap", computers say "click".
+  const [touchUI, setTouchUI] = useState(false);
   const spaceDown = useRef(false);
   const raf = useRef(0);
   const overlay = useRef<{ mask: Mask | null; k: number; canvas: HTMLCanvasElement | null }>({ mask: null, k: 0, canvas: null });
@@ -122,22 +129,38 @@ export default function EditorCanvas() {
       ctx.fill();
     }
     if (s.tool === "polygon" && poly.current.length) {
-      const pts = poly.current.map((p) => toS(...p));
+      const corners = poly.current;
+      const pts = corners.map((p) => toS(...p));
       const hv = hover.current ? toS(...hover.current) : null;
       const nearFirst =
         pts.length >= 3 && !!hv && Math.hypot(hv[0] - pts[0][0], hv[1] - pts[0][1]) < closeRadius.current;
+      // Preview the outline the shape would get if it closed now (the mouse position counts as
+      // the next corner), with rounded corners drawn as their arcs.
+      const ring = hv && !nearFirst ? [...corners, hover.current!] : corners;
+      const rounded = [...polyRound.current].filter((i) => i < corners.length && (i > 0 || corners.length >= 3));
+      const arcs = filletCorners(ring, rounded, 1.5 / scale).map((arc) => arc.map((p) => toS(...p)));
+      const outline = arcs.flat();
       dashed(() => {
-        pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
-        if (hv) ctx.lineTo(...(nearFirst ? pts[0] : hv));
+        outline.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+        if (nearFirst) ctx.lineTo(...outline[0]);
       }, false);
-      if (pts.length >= 3 && !nearFirst) closingLine(hv ?? pts[pts.length - 1], pts[0]);
+      if (pts.length >= 3 && !nearFirst) closingLine(outline[outline.length - 1], outline[0]);
       pts.forEach((p, i) => {
+        const round = polyRound.current.has(i);
         ctx.beginPath();
-        const r = i === 0 ? (nearFirst ? 11 : 8) : 4;
+        const r = i === 0 ? (nearFirst ? 11 : 8) : round ? 6 : 4;
         ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
-        ctx.fillStyle = i === 0 ? (nearFirst ? "#34c759" : "#2457d6") : "#fff";
-        ctx.strokeStyle = i === 0 ? "#fff" : "#1c1c1e";
-        ctx.lineWidth = i === 0 ? 2.5 : 1.5;
+        if (i === 0) {
+          // first point: filled blue (green when the next tap closes); white centre when rounded
+          ctx.fillStyle = round ? "#fff" : nearFirst ? "#34c759" : "#2457d6";
+          ctx.strokeStyle = round ? (nearFirst ? "#34c759" : "#2457d6") : "#fff";
+          ctx.lineWidth = round ? 3 : 2.5;
+        } else {
+          // sharp corner: small white dot; rounded corner: bigger hollow blue ring
+          ctx.fillStyle = round ? "rgba(255,255,255,0.35)" : "#fff";
+          ctx.strokeStyle = round ? "#2457d6" : "#1c1c1e";
+          ctx.lineWidth = round ? 2.5 : 1.5;
+        }
         ctx.fill();
         ctx.stroke();
       });
@@ -261,6 +284,7 @@ export default function EditorCanvas() {
   useEffect(() => {
     if (s.tool !== "polygon" && poly.current.length) {
       poly.current = [];
+      polyRound.current = new Set();
       setPolyCount(0);
     }
     rebuildOverlays(true);
@@ -278,8 +302,10 @@ export default function EditorCanvas() {
   };
 
   const closePolygon = useCallback(() => {
-    if (poly.current.length >= 3) s.applyShape({ kind: "poly", points: poly.current }, polyMode.current);
+    if (poly.current.length >= 3)
+      s.applyShape({ kind: "poly", points: roundCorners(poly.current, polyRound.current, 0.5) }, polyMode.current);
     poly.current = [];
+    polyRound.current = new Set();
     polyMode.current = null;
     hover.current = null;
     lastPolyTap.current = null;
@@ -293,6 +319,10 @@ export default function EditorCanvas() {
     if (performance.now() - lastCanvasUp.current < 450) return;
     closePolygon();
   }, [closePolygon]);
+
+  useEffect(() => {
+    if (window.matchMedia?.("(hover: none), (pointer: coarse)").matches) setTouchUI(true);
+  }, []);
 
   // Cancel the compatibility mouse events / click that touch taps generate on the canvas.
   // Everything on the canvas is handled with pointer events, so nothing is lost.
@@ -323,6 +353,7 @@ export default function EditorCanvas() {
     }
     ptrs.current.set(e.pointerId, p);
     closeRadius.current = e.pointerType === "mouse" ? 14 : 16;
+    if (e.pointerType === "touch" && !touchUI) setTouchUI(true);
     if (ptrs.current.size === 2) {
       startPinch();
       invalidate();
@@ -450,19 +481,39 @@ export default function EditorCanvas() {
     } else if (g.kind === "polyTap") {
       if (Math.hypot(p.x - g.sx, p.y - g.sy) < 10) {
         const pt = clampImg(toImg(p.x, p.y));
-        const first = poly.current[0];
+        const corners = poly.current;
         const now = performance.now();
         const prev = lastPolyTap.current;
-        const nearFirst =
-          !!first && poly.current.length >= 3 &&
-          Math.hypot((pt[0] - first[0]) * view.scale, (pt[1] - first[1]) * view.scale) < closeRadius.current;
-        // double-tap / double-click on the last corner also finishes the shape
-        const doubleTap = !!prev && poly.current.length >= 3 && now - prev.t < 400 && Math.hypot(p.x - prev.x, p.y - prev.y) < 12;
-        if (nearFirst || doubleTap) {
+        const quick = !!prev && now - prev.t < DOUBLE_MS && Math.hypot(p.x - prev.x, p.y - prev.y) < 24;
+        // nearest corner already placed, within the tap radius (screen px)
+        let hit = -1, best = closeRadius.current;
+        corners.forEach(([cx, cy], i) => {
+          const d = Math.hypot((pt[0] - cx) * view.scale, (pt[1] - cy) * view.scale);
+          if (d < best) (best = d), (hit = i);
+        });
+        // The first point closes the shape once it has 3 corners. Taps on any other placed corner
+        // never add a duplicate point: a double-tap / double-click toggles that corner's rounding.
+        const nearFirst = corners.length >= 3 && Math.hypot((pt[0] - corners[0][0]) * view.scale, (pt[1] - corners[0][1]) * view.scale) < closeRadius.current;
+        if (nearFirst) {
           closePolygon();
+          lastPolyTap.current = { t: now, x: p.x, y: p.y, idx: -1, added: false }; // swallow a 2nd tap
+        } else if (prev?.idx === -1 && quick) {
+          lastPolyTap.current = null; // second half of a double-click that just closed the shape
+        } else if (hit >= 0) {
+          if (quick && prev!.idx === hit && !prev!.added) {
+            const r = new Set(polyRound.current);
+            if (r.has(hit)) r.delete(hit);
+            else r.add(hit);
+            polyRound.current = r;
+            lastPolyTap.current = null;
+          } else {
+            // a fresh tap on a corner (or the 2nd half of a double-click that placed it)
+            lastPolyTap.current = quick && prev!.idx === hit ? null : { t: now, x: p.x, y: p.y, idx: hit, added: false };
+          }
         } else {
-          poly.current = [...poly.current, pt];
-          lastPolyTap.current = { t: now, x: p.x, y: p.y };
+          if (!corners.length) polyRound.current = new Set();
+          poly.current = [...corners, pt];
+          lastPolyTap.current = { t: now, x: p.x, y: p.y, idx: corners.length, added: true };
           setPolyCount(poly.current.length);
         }
       }
@@ -542,6 +593,8 @@ export default function EditorCanvas() {
       } else if (e.key === "Escape") {
         if (poly.current.length) {
           poly.current = [];
+          polyRound.current = new Set();
+          lastPolyTap.current = null;
           polyMode.current = null;
           setPolyCount(0);
           invalidate();
@@ -591,8 +644,12 @@ export default function EditorCanvas() {
         : "Tap a color to select it"
       : s.tool === "polygon"
         ? polyCount >= 3
-          ? "Tap the first point, or Close shape"
-          : "Tap to add corner points"
+          ? touchUI
+            ? "Double-tap a corner to round it. Tap the first point or \u2713 to finish."
+            : "Double-click a corner to round it. Click the first point or \u2713 to finish."
+          : touchUI
+            ? "Tap to add corner points"
+            : "Click to add corner points"
         : s.tool === "lasso"
           ? "Draw around the area"
           : s.tool === "crop"

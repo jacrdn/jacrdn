@@ -115,7 +115,9 @@ test.describe("desktop modifiers", () => {
     await expect.poll(() => sel(page)).toBeGreaterThan(box + 9000);
     await expect(page.locator('[data-agent="select-mode-badge"]')).toHaveCount(0);
 
-    // Next polygon without a modifier replaces again (New)
+    // Next polygon without a modifier replaces again (New). Pause first: a 2nd tap on the first
+    // point right after closing is treated as the rest of a double-tap and ignored.
+    await page.waitForTimeout(450);
     for (const [x, y] of [[340, 280], [620, 280], [620, 320], [340, 320], [340, 280]] as [number, number][]) await tapImage(page, x, y);
     const strip = await sel(page);
     expect(strip).toBeLessThan(box);
